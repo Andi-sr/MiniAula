@@ -1,6 +1,6 @@
+
 import { z } from 'zod';
 
-// Validación de los datos de una pregunta.
 const camposPregunta = {
     enunciado: z.string()
         .trim()
@@ -17,8 +17,8 @@ const camposPregunta = {
         .max(6, 'Puedes registrar como máximo 6 opciones'),
 
     correcta: z.number()
-        .int('La respuesta correcta debe ser un número entero')
-        .min(0, 'El índice de respuesta no es válido')
+        .int()
+        .min(0)
 };
 
 export const crearPreguntaSchema = z.strictObject({
@@ -26,50 +26,29 @@ export const crearPreguntaSchema = z.strictObject({
 }).refine(
     datos => datos.correcta < datos.opciones.length,
     {
-        message: 'La respuesta correcta debe corresponder a una de las opciones',
+        message: 'La respuesta correcta no corresponde a una opción',
         path: ['correcta']
     }
 );
 
-export const editarPreguntaSchema = z.strictObject({
-    ...camposPregunta
-}).partial()
-.refine(
-    datos => Object.keys(datos).length > 0,
-    {
-        message: 'Debes enviar al menos un campo para actualizar'
-    }
-)
-.refine(
-    datos => {
-        if (datos.correcta === undefined || datos.opciones === undefined) {
-            return true;
-        }
+export const editarPreguntaSchema = crearPreguntaSchema;
 
-        return datos.correcta < datos.opciones.length;
-    },
-    {
-        message: 'La respuesta correcta debe corresponder a una de las opciones',
-        path: ['correcta']
-    }
-);
-
-// Validación del identificador de una lección.
+// Validar identificador de lección.
 export const leccionCuestionarioIdSchema = z.strictObject({
     id: z.coerce.number().int().positive()
 });
 
-// Validación del identificador de una pregunta.
+// Validar identificador de pregunta.
 export const preguntaIdSchema = z.strictObject({
     preguntaId: z.coerce.number().int().positive()
 });
 
-// Validación para cambiar el orden de las preguntas.
+// Validar orden de preguntas.
 export const reordenarPreguntasSchema = z.strictObject({
     preguntaIds: z.array(
         z.number().int().positive()
     )
-        .min(1, 'Debes indicar al menos una pregunta')
+        .min(1)
         .refine(
             ids => new Set(ids).size === ids.length,
             {
