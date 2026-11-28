@@ -9,7 +9,7 @@ import {
 } from '../repositories/inscripcion.repository.js';
 
 import {
-    listarLeccionesContenido,
+    listarTodasLasLecciones,
     buscarLeccionPorId,
     listarProgresosCompletados,
     buscarProgreso,
@@ -48,6 +48,7 @@ function construirResumen(cursoId, lecciones, registros) {
 
     const total = lecciones.length;
     const cantidadCompletadas = completadas.length;
+
     const porcentaje = total === 0
         ? 0
         : Math.round((cantidadCompletadas / total) * 100);
@@ -85,7 +86,7 @@ export async function calcularProgreso(
     cursoId,
     transaction = null
 ) {
-    const lecciones = await listarLeccionesContenido(
+    const lecciones = await listarTodasLasLecciones(
         cursoId,
         transaction
     );
@@ -293,6 +294,7 @@ export async function completarLeccion(
 export async function obtenerProgresoCurso(usuarioId, cursoId) {
     await comprobarCursoDisponible(cursoId);
     await comprobarInscripcion(usuarioId, cursoId);
+
     return await calcularProgreso(usuarioId, cursoId);
 }
 

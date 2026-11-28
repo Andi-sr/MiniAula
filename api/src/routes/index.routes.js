@@ -9,6 +9,7 @@ import leccionesRoutes from './lecciones.routes.js';
 import inscripcionesRoutes from './inscripciones.routes.js';
 import videosRoutes from './videos.routes.js';
 import cuestionariosRoutes from './cuestionarios.routes.js';
+import intentosRoutes from './intentos.routes.js';
 
 const router = Router();
 
@@ -21,5 +22,6 @@ router.use('/lecciones', leccionesRoutes);
 router.use('/inscripciones', inscripcionesRoutes);
 router.use('/videos', videosRoutes);
 router.use('/cuestionarios', cuestionariosRoutes);
+router.use('/intentos', intentosRoutes);
 
 export default router;

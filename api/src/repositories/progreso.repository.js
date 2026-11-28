@@ -5,9 +5,19 @@ export function ejecutarTransaccion(callback) {
     return Progreso.sequelize.transaction(callback);
 }
 
+// Listar solamente las lecciones de contenido
 export async function listarLeccionesContenido(cursoId, transaction) {
     return await Leccion.findAll({
         where: { cursoId, tipo: 'contenido' },
+        order: [['orden', 'ASC']],
+        transaction
+    });
+}
+
+// Listar todas las lecciones del curso, incluyendo cuestionarios
+export async function listarTodasLasLecciones(cursoId, transaction) {
+    return await Leccion.findAll({
+        where: { cursoId },
         order: [['orden', 'ASC']],
         transaction
     });

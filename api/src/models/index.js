@@ -1,9 +1,11 @@
+
 import Usuario from './usuario.model.js';
 import Curso from './curso.model.js';
 import Leccion from './leccion.model.js';
 import Inscripcion from './inscripcion.model.js';
 import Progreso from './progreso.model.js';
 import Pregunta from './pregunta.model.js';
+import Intento from './intento.model.js';
 
 // Un instructor puede crear varios cursos
 Usuario.hasMany(Curso, {
@@ -120,10 +122,54 @@ Leccion.hasMany(Pregunta, {
   onUpdate: 'CASCADE'
 });
 
-// Cada pregunta pertenece a una lección
 Pregunta.belongsTo(Leccion, {
   foreignKey: 'leccionId',
   as: 'leccion',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
+
+// Un estudiante puede realizar varios intentos
+Usuario.hasMany(Intento, {
+  foreignKey: 'usuarioId',
+  as: 'intentos',
+  onDelete: 'RESTRICT',
+  onUpdate: 'CASCADE'
+});
+
+Intento.belongsTo(Usuario, {
+  foreignKey: 'usuarioId',
+  as: 'estudiante',
+  onDelete: 'RESTRICT',
+  onUpdate: 'CASCADE'
+});
+
+// Una lección puede tener varios intentos
+Leccion.hasMany(Intento, {
+  foreignKey: 'leccionId',
+  as: 'intentos',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
+
+Intento.belongsTo(Leccion, {
+  foreignKey: 'leccionId',
+  as: 'leccion',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
+
+// Un curso puede tener varios intentos
+Curso.hasMany(Intento, {
+  foreignKey: 'cursoId',
+  as: 'intentos',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
+
+Intento.belongsTo(Curso, {
+  foreignKey: 'cursoId',
+  as: 'curso',
   onDelete: 'CASCADE',
   onUpdate: 'CASCADE'
 });
@@ -134,5 +180,6 @@ export {
   Leccion,
   Inscripcion,
   Progreso,
-  Pregunta
+  Pregunta,
+  Intento
 };
