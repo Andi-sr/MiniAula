@@ -1,3 +1,4 @@
+
 .cuestionario-overlay {
   position: fixed;
   inset: 0;
@@ -278,14 +279,15 @@
   font-weight: 700;
 }
 
-.cuestionario-opcion {
+/* Opciones del formulario del instructor */
+.cuestionario-opcion-editor {
   display: grid;
   grid-template-columns: 20px 1fr 32px;
   align-items: center;
   gap: 10px;
 }
 
-.cuestionario-opcion input[type='radio'] {
+.cuestionario-opcion-editor input[type='radio'] {
   width: 18px;
   height: 18px;
   accent-color: #a45b9c;

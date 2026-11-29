@@ -100,7 +100,7 @@ function FormularioPregunta({ pregunta, onGuardar, onCancelar }) {
         <legend>Opciones de respuesta</legend>
 
         {opciones.map((opcion, indice) => (
-          <div className="cuestionario-opcion" key={opcion.id}>
+          <div className="cuestionario-opcion-editor" key={opcion.id}>
             <input
               type="radio"
               name="respuesta-correcta"
