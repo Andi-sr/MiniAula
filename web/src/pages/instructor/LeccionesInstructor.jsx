@@ -46,9 +46,9 @@ function LeccionesInstructor() {
   const [videoPath, setVideoPath] = useState('')
   const [cuestionarioLeccion, setCuestionarioLeccion] = useState(null)
 
-  const cargarLecciones = useCallback(async () => {
+  const cargarLecciones = useCallback(async (silencioso = false) => {
     try {
-      setCargando(true)
+      if (!silencioso) setCargando(true)
       setErrorInfo(null)
 
       const [curso, lecciones] = await Promise.all([
@@ -73,7 +73,7 @@ function LeccionesInstructor() {
 
       setErrorInfo(interpretarError(err, 'carga'))
     } finally {
-      setCargando(false)
+      if (!silencioso) setCargando(false)
     }
   }, [cerrarSesion, id])
 
@@ -184,6 +184,11 @@ function LeccionesInstructor() {
 
   const confirmacion = obtenerConfirmacion()
 
+  const manejarCuestionarioActualizado = () => {
+    setMensaje('Cuestionario actualizado correctamente.')
+    cargarLecciones(true)
+  }
+
   if (cargando) {
     return (
       <section className="page-section">
@@ -269,7 +274,8 @@ function LeccionesInstructor() {
       ) : (
         <div className="instructor-lecciones">
           {lecciones.map((leccion, indice) => {
-            const editable = leccion.tipo === 'contenido'
+            const esCuestionario = leccion.tipo === 'cuestionario'
+            const puedeEliminar = !esCuestionario
             const puedeSubir = indice > 0
             const puedeBajar = indice < lecciones.length - 1
             const bloqueado = reordenando || procesando
@@ -362,18 +368,16 @@ function LeccionesInstructor() {
                         </button>
                       )}
 
-                      {editable && (
-                        <NavLink
-                          to={`/instructor/cursos/${id}/lecciones/${leccion.id}/editar`}
-                          className="instructor-menu-opcion"
-                          onClick={() => setMenuAbierto(null)}
-                        >
-                          <Pencil size={14} />
-                          Editar
-                        </NavLink>
-                      )}
+                      <NavLink
+                        to={`/instructor/cursos/${id}/lecciones/${leccion.id}/editar`}
+                        className="instructor-menu-opcion"
+                        onClick={() => setMenuAbierto(null)}
+                      >
+                        <Pencil size={14} />
+                        Editar
+                      </NavLink>
 
-                      {editable && (
+                      {esCuestionario && (
                         <button
                           type="button"
                           className="instructor-menu-opcion"
@@ -388,7 +392,7 @@ function LeccionesInstructor() {
                         </button>
                       )}
 
-                      {editable && (
+                      {puedeEliminar && (
                         <button
                           type="button"
                           className="instructor-menu-opcion peligro"
@@ -434,6 +438,7 @@ function LeccionesInstructor() {
           key={cuestionarioLeccion.id}
           leccion={cuestionarioLeccion}
           onCerrar={() => setCuestionarioLeccion(null)}
+          onActualizado={manejarCuestionarioActualizado}
         />
       )}
     </section>

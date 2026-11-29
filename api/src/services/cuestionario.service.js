@@ -1,6 +1,4 @@
 
-import sequelize from '../config/database.js';
-
 import {
   crearPreguntaBD,
   buscarPreguntaPorId,
@@ -9,7 +7,10 @@ import {
   eliminarPreguntaBD
 } from '../repositories/pregunta.repository.js';
 
-import { buscarLeccionPorId } from '../repositories/leccion.repository.js';
+import {
+  buscarLeccionPorId,
+  ejecutarConCursoBloqueado
+} from '../repositories/leccion.repository.js';
 import { AppError } from '../utils/app-error.js';
 
 function comprobarLeccion(leccion) {
@@ -75,19 +76,34 @@ function serializarPregunta(pregunta) {
 }
 
 export async function crearPregunta(leccionId, datos) {
-  const leccion = await buscarLeccionPorId(leccionId);
-  comprobarLeccion(leccion);
+  const leccionInicial = await buscarLeccionPorId(leccionId);
+  comprobarLeccion(leccionInicial);
   validarPregunta(datos);
 
-  const preguntas = await listarPreguntasBD(leccionId);
+  const pregunta = await ejecutarConCursoBloqueado(
+    leccionInicial.cursoId,
+    async (curso, transaction) => {
+      if (!curso) {
+        throw new AppError(404, 'COURSE_NOT_FOUND', 'El curso no existe');
+      }
 
-  const pregunta = await crearPreguntaBD({
-    leccionId,
-    enunciado: datos.enunciado.trim(),
-    opciones: datos.opciones.map(opcion => opcion.trim()),
-    correcta: datos.correcta,
-    orden: preguntas.length + 1
-  });
+      const leccion = await buscarLeccionPorId(leccionId, transaction);
+      comprobarLeccion(leccion);
+
+      const preguntas = await listarPreguntasBD(leccionId, transaction);
+
+      return await crearPreguntaBD({
+        leccionId,
+        enunciado: datos.enunciado.trim(),
+        opciones: datos.opciones.map(opcion => opcion.trim()),
+        correcta: datos.correcta,
+        orden: Math.max(
+          0,
+          ...preguntas.map(pregunta => Number(pregunta.orden))
+        ) + 1
+      }, transaction);
+    }
+  );
 
   return serializarPregunta(pregunta);
 }
@@ -145,57 +161,75 @@ export async function borrarPregunta(preguntaId) {
 }
 
 export async function reordenarPreguntas(leccionId, preguntaIds) {
-  const leccion = await buscarLeccionPorId(leccionId);
-  comprobarLeccion(leccion);
+  const leccionInicial = await buscarLeccionPorId(leccionId);
+  comprobarLeccion(leccionInicial);
 
-  const preguntas = await listarPreguntasBD(leccionId);
+  const preguntasOrdenadas = await ejecutarConCursoBloqueado(
+    leccionInicial.cursoId,
+    async (curso, transaction) => {
+      if (!curso) {
+        throw new AppError(404, 'COURSE_NOT_FOUND', 'El curso no existe');
+      }
 
-  if (
-    !Array.isArray(preguntaIds) ||
-    preguntaIds.length !== preguntas.length ||
-    new Set(preguntaIds).size !== preguntaIds.length
-  ) {
-    throw new AppError(
-      422,
-      'INVALID_QUESTION_ORDER',
-      'Debes enviar todas las preguntas sin repetir identificadores'
-    );
-  }
+      const leccion = await buscarLeccionPorId(leccionId, transaction);
+      comprobarLeccion(leccion);
 
-  const idsExistentes = preguntas.map(pregunta => pregunta.id);
+      const preguntas = await listarPreguntasBD(leccionId, transaction);
 
-  const todosExisten = preguntaIds.every(id =>
-    idsExistentes.includes(id)
+      if (
+        !Array.isArray(preguntaIds) ||
+        preguntaIds.length !== preguntas.length ||
+        new Set(preguntaIds).size !== preguntaIds.length
+      ) {
+        throw new AppError(
+          422,
+          'INVALID_QUESTION_ORDER',
+          'Debes enviar todas las preguntas sin repetir identificadores'
+        );
+      }
+
+      const idsExistentes = preguntas.map(pregunta => pregunta.id);
+
+      const todosExisten = preguntaIds.every(id =>
+        idsExistentes.includes(id)
+      );
+
+      if (!todosExisten) {
+        throw new AppError(
+          422,
+          'INVALID_QUESTION_ORDER',
+          'El orden contiene preguntas que no pertenecen a esta lección'
+        );
+      }
+
+      const porId = new Map(
+        preguntas.map(pregunta => [Number(pregunta.id), pregunta])
+      );
+
+      const maxOrden = Math.max(
+        0,
+        ...preguntas.map(pregunta => Number(pregunta.orden))
+      );
+
+      for (let i = 0; i < preguntaIds.length; i++) {
+        await actualizarPreguntaBD(
+          porId.get(Number(preguntaIds[i])),
+          { orden: maxOrden + i + 1 },
+          transaction
+        );
+      }
+
+      for (let i = 0; i < preguntaIds.length; i++) {
+        await actualizarPreguntaBD(
+          porId.get(Number(preguntaIds[i])),
+          { orden: i + 1 },
+          transaction
+        );
+      }
+
+      return await listarPreguntasBD(leccionId, transaction);
+    }
   );
 
-  if (!todosExisten) {
-    throw new AppError(
-      422,
-      'INVALID_QUESTION_ORDER',
-      'El orden contiene preguntas que no pertenecen a esta lección'
-    );
-  }
-
-  const transaction = await sequelize.transaction();
-
-  try {
-    for (let i = 0; i < preguntaIds.length; i++) {
-      const pregunta = preguntas.find(
-        item => item.id === preguntaIds[i]
-      );
-
-      await actualizarPreguntaBD(
-        pregunta,
-        { orden: i + 1 },
-        transaction
-      );
-    }
-
-    await transaction.commit();
-  } catch (error) {
-    await transaction.rollback();
-    throw error;
-  }
-
-  return await obtenerPreguntas(leccionId);
+  return preguntasOrdenadas.map(serializarPregunta);
 }

@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, ClipboardList } from 'lucide-react'
+import { ArrowLeft, ClipboardList } from 'lucide-react'
 
 import api from '../../services/api'
 import { esSesionExpirada, interpretarError } from '../../services/errores'
 import {
   MAX_INTENTOS,
-  CUESTIONARIO_PENDIENTE,
   adaptarCuestionario,
   adaptarResultado,
   enviarRespuestas,
@@ -26,7 +25,6 @@ function Cuestionario() {
   const [cuestionario, setCuestionario] = useState(null)
   const [resultado, setResultado] = useState(null)
   const [respuestas, setRespuestas] = useState({})
-  const [pendiente, setPendiente] = useState(false)
   const [cargando, setCargando] = useState(true)
   const [enviando, setEnviando] = useState(false)
   const [errorInfo, setErrorInfo] = useState(null)
@@ -40,32 +38,28 @@ function Cuestionario() {
         setCargando(true)
         setErrorInfo(null)
 
-        const respuesta = await api.get(`/inscripciones/cursos/${id}`)
-        const temario = respuesta.data.temario || []
-        const leccion = temario.find(
-          (item) => Number(item.id) === Number(leccionId)
-        )
+        const [respuestaInscripcion, respuestaLeccion, datosCuestionario] =
+          await Promise.all([
+            api.get(`/inscripciones/cursos/${id}`),
+            api.get(`/cursos/${id}/lecciones/${leccionId}`),
+            obtenerCuestionario(leccionId)
+          ])
+
+        const temario = respuestaInscripcion.data.temario || []
+        const leccion = respuestaLeccion.data.leccion || null
 
         if (!activo) return
 
         setInfo({
-          curso: respuesta.data.curso,
-          leccion: leccion || null
+          curso: respuestaInscripcion.data.curso,
+          leccion,
+          temario
         })
-
-        try {
-          const datos = await obtenerCuestionario()
-
-          if (activo) {
-            setCuestionario(adaptarCuestionario(datos))
-          }
-        } catch (err) {
-          if (err.code === CUESTIONARIO_PENDIENTE) {
-            if (activo) setPendiente(true)
-          } else if (activo) {
-            setErrorInfo(interpretarError(err, 'carga'))
-          }
-        }
+        setCuestionario(adaptarCuestionario({
+          ...datosCuestionario,
+          leccion,
+          cursoTitulo: respuestaInscripcion.data.curso?.titulo
+        }))
       } catch (err) {
         if (esSesionExpirada(err)) {
           cerrarSesion()
@@ -124,22 +118,95 @@ function Cuestionario() {
         respuestas
       })
 
-      if (datos) {
-        setResultado(adaptarResultado(datos))
+      const adaptado = adaptarResultado(datos)
+      const fallosActualizacion = []
+
+      try {
+        const respuestaInscripcion = await api.get(
+          `/inscripciones/cursos/${id}`
+        )
+        const temario = respuestaInscripcion.data.temario || []
+
+        setInfo((actual) => actual ? {
+          ...actual,
+          curso: respuestaInscripcion.data.curso || actual.curso,
+          temario
+        } : actual)
+
+        if (adaptado?.aprobado && temario.length > 0) {
+          const indice = temario.findIndex(
+            (item) => Number(item.id) === Number(leccionId)
+          )
+          const siguiente = temario[indice + 1]
+
+          adaptado.siguienteLeccionId = siguiente?.id ?? null
+
+          if (siguiente) {
+            try {
+              const respuestaSiguiente = await api.get(
+                `/cursos/${id}/lecciones/${siguiente.id}`
+              )
+              adaptado.siguienteTipo =
+                respuestaSiguiente.data.leccion?.tipo || siguiente.tipo || null
+            } catch {
+              adaptado.siguienteTipo = siguiente.tipo || null
+              fallosActualizacion.push(
+                'No se pudo consultar el tipo de la siguiente lección.'
+              )
+            }
+          }
+        }
+      } catch {
+        fallosActualizacion.push(
+          'No se pudo actualizar el progreso del temario.'
+        )
+      }
+
+      try {
+        const actualizacion = await obtenerCuestionario(leccionId)
+
+        if (adaptado && actualizacion.resultados) {
+          setCuestionario((actual) => actual
+            ? {
+              ...actual,
+              intentoActual: Math.min(
+                actualizacion.resultados.intentosRealizados + 1,
+                MAX_INTENTOS
+              ),
+              intentosRestantes: actualizacion.resultados.intentosRestantes,
+              mejorNota: actualizacion.resultados.mejorNota,
+              aprobado: actualizacion.resultados.aprobado
+            }
+            : actual)
+        }
+      } catch {
+        fallosActualizacion.push(
+          'No se pudo actualizar el estado de los intentos.'
+        )
+      }
+
+      if (fallosActualizacion.length > 0) {
+        setErrorInfo({
+          titulo: 'Resultado guardado',
+          mensaje: `${fallosActualizacion.join(' ')} Puedes volver a consultar el temario para ver el progreso actualizado.`
+        })
+      }
+
+      if (adaptado) {
+        setResultado(adaptado)
       }
     } catch (err) {
-      if (err.code === CUESTIONARIO_PENDIENTE) {
-        setErrorInfo({
-          titulo: 'Funcionalidad pendiente',
-          mensaje: err.message
-        })
-      } else {
-        setErrorInfo(interpretarError(err, 'accion'))
-      }
+      setErrorInfo(interpretarError(err, 'accion'))
     } finally {
       enviandoRef.current = false
       setEnviando(false)
     }
+  }
+
+  const reiniciar = () => {
+    setResultado(null)
+    setRespuestas({})
+    setErrorInfo(null)
   }
 
   const temarioHref = `/mis-cursos/${id}`
@@ -149,14 +216,18 @@ function Cuestionario() {
   const intentosAgotados = cuestionario
     ? intentosRestantes !== null
       ? intentosRestantes <= 0
-      : intentoActual !== null && intentoActual >= maxIntentos
+      : intentoActual !== null && intentoActual > maxIntentos
     : false
   const preguntas = cuestionario?.preguntas || []
   const respondidas = preguntas.filter(
     (pregunta) => respuestas[pregunta.id] !== undefined
   ).length
+  const leccionSiguiente = info?.temario?.find(
+    (item) => Number(item.id) === Number(resultado?.siguienteLeccionId)
+  )
+  const tipoLeccionSiguiente = resultado?.siguienteTipo || leccionSiguiente?.tipo
   const siguienteHref = resultado?.siguienteLeccionId
-    ? `/mis-cursos/${id}/lecciones/${resultado.siguienteLeccionId}`
+    ? `/mis-cursos/${id}/lecciones/${resultado.siguienteLeccionId}${tipoLeccionSiguiente === 'cuestionario' ? '/cuestionario' : ''}`
     : null
 
   return (
@@ -218,28 +289,21 @@ function Cuestionario() {
         <div className="cuestionario-estado">
           Preparando el cuestionario...
         </div>
-      ) : resultado ? (
-        <ResultadoCuestionario
-          resultado={resultado}
-          siguienteHref={siguienteHref}
-          temarioHref={temarioHref}
-        />
       ) : (
         <>
           <ErrorMessage {...errorInfo} />
 
-          {pendiente ? (
-            <div className="cuestionario-pendiente">
-              <AlertCircle size={24} />
-              <div>
-                <h2>Cuestionario pendiente de integración</h2>
-                <p>
-                  La pantalla y las validaciones están listas. Las preguntas,
-                  intentos y calificaciones aparecerán cuando el backend
-                  proporcione los endpoints definitivos.
-                </p>
-              </div>
-            </div>
+          {resultado ? (
+            <ResultadoCuestionario
+              resultado={resultado}
+              siguienteHref={siguienteHref}
+              temarioHref={temarioHref}
+              onReiniciar={
+                resultado.aprobado !== true && intentosRestantes > 0
+                  ? reiniciar
+                  : null
+              }
+            />
           ) : (
             <>
               <div className="cuestionario-preguntas">
@@ -259,6 +323,12 @@ function Cuestionario() {
                   />
                 ))}
               </div>
+
+              {preguntas.length === 0 && !errorInfo && (
+                <div className="cuestionario-estado">
+                  Este cuestionario todavía no tiene preguntas.
+                </div>
+              )}
 
               <div className="cuestionario-enviar">
                 <button

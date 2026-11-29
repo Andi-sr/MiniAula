@@ -1,14 +1,6 @@
-export const MAX_INTENTOS = 3
-export const CUESTIONARIO_PENDIENTE = 'CUESTIONARIO_PENDIENTE'
+import api from './api'
 
-function errorPendiente(accion) {
-  const error = new Error(
-    `El cuestionario aún no tiene endpoints disponibles (${accion}).`
-  )
-  error.code = CUESTIONARIO_PENDIENTE
-  error.accion = accion
-  return error
-}
+export const MAX_INTENTOS = 3
 
 function numeroSeguro(valor, porDefecto = null) {
   if (valor === null || valor === undefined || valor === '') return porDefecto
@@ -20,15 +12,71 @@ function numeroSeguro(valor, porDefecto = null) {
 
 function textoSeguro(valor, porDefecto = '') {
   if (typeof valor !== 'string') return porDefecto
-  return valor.slice(0, 500)
+  return valor.slice(0, 1000)
 }
 
-export function obtenerCuestionario() {
-  throw errorPendiente('carga')
+function enteroPositivo(valor) {
+  const numero = numeroSeguro(valor, 0)
+  return Number.isInteger(numero) && numero > 0 ? numero : null
 }
 
-export function enviarRespuestas() {
-  throw errorPendiente('envío')
+export async function obtenerCuestionario(leccionId) {
+  const idLeccion = enteroPositivo(leccionId)
+
+  if (!idLeccion) {
+    throw new Error('Identificador de cuestionario no válido.')
+  }
+
+  const [respuestaPreguntas, respuestaResultados] = await Promise.all([
+    api.get(`/intentos/lecciones/${idLeccion}/preguntas`),
+    api.get(`/intentos/lecciones/${idLeccion}/intentos`)
+  ])
+
+  return {
+    preguntas: respuestaPreguntas.data.preguntas || [],
+    resultados: respuestaResultados.data.resultados || null
+  }
+}
+
+export async function consultarResultados(leccionId) {
+  const idLeccion = enteroPositivo(leccionId)
+
+  if (!idLeccion) {
+    throw new Error('Identificador de cuestionario no válido.')
+  }
+
+  const { data } = await api.get(`/intentos/lecciones/${idLeccion}/intentos`)
+  return data.resultados || null
+}
+
+export async function enviarRespuestas({ cursoId, leccionId, respuestas }) {
+  const idCurso = enteroPositivo(cursoId)
+  const idLeccion = enteroPositivo(leccionId)
+
+  if (!idCurso || !idLeccion) {
+    throw new Error('No pudimos identificar el curso o el cuestionario.')
+  }
+
+  const respuestasBackend = Object.entries(respuestas || {})
+    .map(([preguntaId, opcionId]) => ({
+      preguntaId: enteroPositivo(preguntaId),
+      respuesta: numeroSeguro(opcionId, -1) - 1
+    }))
+    .filter((respuesta) => (
+      respuesta.preguntaId !== null &&
+      Number.isInteger(respuesta.respuesta) &&
+      respuesta.respuesta >= 0
+    ))
+
+  const { data } = await api.post(
+    `/intentos/lecciones/${idLeccion}/intentos`,
+    {
+      cursoId: idCurso,
+      respuestas: respuestasBackend
+    }
+  )
+
+  return data
 }
 
 export function adaptarCuestionario(datos) {
@@ -36,6 +84,7 @@ export function adaptarCuestionario(datos) {
     return null
   }
 
+  const resultados = datos.resultados || {}
   const preguntas = Array.isArray(datos.preguntas)
     ? datos.preguntas.map((pregunta, indicePregunta) => ({
       id: pregunta.id ?? indicePregunta + 1,
@@ -47,7 +96,7 @@ export function adaptarCuestionario(datos) {
         ? pregunta.opciones
         : []
       ).map((opcion, indiceOpcion) => ({
-        id: opcion.id ?? indiceOpcion + 1,
+        id: indiceOpcion + 1,
         texto: textoSeguro(
           typeof opcion === 'string'
             ? opcion
@@ -58,14 +107,25 @@ export function adaptarCuestionario(datos) {
     }))
     : []
 
+  const intentosRealizados = numeroSeguro(
+    resultados.intentosRealizados,
+    0
+  )
+  const intentoActual = Math.min(intentosRealizados + 1, MAX_INTENTOS)
+
   return {
-    id: datos.id ?? null,
-    titulo: textoSeguro(datos.titulo, 'Cuestionario'),
+    id: datos.leccion?.id ?? null,
+    titulo: textoSeguro(datos.leccion?.titulo, 'Cuestionario'),
     cursoTitulo: textoSeguro(datos.cursoTitulo),
-    intentoActual: numeroSeguro(datos.intentoActual),
-    maxIntentos: numeroSeguro(datos.maxIntentos, MAX_INTENTOS),
-    notaMinima: numeroSeguro(datos.notaMinima),
-    intentosRestantes: numeroSeguro(datos.intentosRestantes),
+    intentoActual,
+    maxIntentos: MAX_INTENTOS,
+    notaMinima: numeroSeguro(datos.leccion?.notaMinima),
+    intentosRestantes: numeroSeguro(
+      resultados.intentosRestantes,
+      MAX_INTENTOS - intentosRealizados
+    ),
+    mejorNota: numeroSeguro(resultados.mejorNota),
+    aprobado: resultados.aprobado === true,
     preguntas
   }
 }
@@ -75,14 +135,20 @@ export function adaptarResultado(datos) {
     return null
   }
 
+  const aprobado = typeof datos.intento?.aprobado === 'boolean'
+    ? datos.intento.aprobado
+    : null
+
   return {
-    nota: numeroSeguro(datos.nota),
-    aprobado: typeof datos.aprobado === 'boolean' ? datos.aprobado : null,
+    nota: numeroSeguro(datos.intento?.nota ?? datos.nota),
+    aprobado,
     mejorNota: numeroSeguro(datos.mejorNota),
-    intentosUtilizados: numeroSeguro(datos.intentosUtilizados),
+    intentosUtilizados: numeroSeguro(
+      datos.intentosRealizados ?? datos.intento?.numero
+    ),
     intentosRestantes: numeroSeguro(datos.intentosRestantes),
     mensaje: textoSeguro(datos.mensaje, 'Resultado recibido del servidor.'),
-    puedeSiguiente: datos.puedeSiguiente === true,
-    siguienteLeccionId: datos.siguienteLeccionId ?? null
+    puedeSiguiente: aprobado === true,
+    siguienteLeccionId: null
   }
 }

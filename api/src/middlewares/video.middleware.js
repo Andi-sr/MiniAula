@@ -137,6 +137,19 @@ export function procesarFormularioLeccion(schema) {
                 );
             }
 
+            if (
+                req.archivoVideo &&
+                resultado.data.tipo === 'cuestionario'
+            ) {
+                return next(
+                    new AppError(
+                        409,
+                        'INVALID_LESSON_TYPE',
+                        'Los cuestionarios no pueden tener video'
+                    )
+                );
+            }
+
             req.datosLeccion = resultado.data;
             return next();
         });

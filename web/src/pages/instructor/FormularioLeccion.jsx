@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   BookOpen,
   BookMarked,
+  ClipboardList,
   Video,
   Eye,
   ArrowRight
@@ -31,12 +32,16 @@ function FormularioLeccion({
 
   const [formulario, setFormulario] = useState({
     titulo: leccion?.titulo || '',
-    contenido: leccion?.contenido || ''
+    contenido: leccion?.contenido || '',
+    tipo: leccion?.tipo || 'contenido',
+    notaMinima: leccion?.notaMinima ?? ''
   })
   const [archivoVideo, setArchivoVideo] = useState(null)
   const [quitarVideo, setQuitarVideo] = useState(false)
   const [errores, setErrores] = useState({})
   const [viendoVideo, setViendoVideo] = useState(false)
+
+  const esCuestionario = formulario.tipo === 'cuestionario'
 
   const actualizarCampo = (campo, valor) => {
     setFormulario({ ...formulario, [campo]: valor })
@@ -64,7 +69,7 @@ function FormularioLeccion({
   }
 
   const validarVideo = () => {
-    if (!archivoVideo) return ''
+    if (!archivoVideo || esCuestionario) return ''
 
     if (archivoVideo.size === 0) {
       return 'El archivo seleccionado está vacío.'
@@ -93,7 +98,22 @@ function FormularioLeccion({
     }
 
     if (contenido.length < 1) {
-      nuevosErrores.contenido = 'El contenido es obligatorio.'
+      nuevosErrores.contenido = esCuestionario
+        ? 'Agrega una instrucción o contenido para el cuestionario.'
+        : 'El contenido es obligatorio.'
+    }
+
+    if (esCuestionario) {
+      const nota = Number(formulario.notaMinima)
+
+      if (
+        formulario.notaMinima === '' ||
+        !Number.isInteger(nota) ||
+        nota < 0 ||
+        nota > 100
+      ) {
+        nuevosErrores.notaMinima = 'La nota mínima debe ser un entero entre 0 y 100.'
+      }
     }
 
     const errorVideo = validarVideo()
@@ -113,17 +133,26 @@ function FormularioLeccion({
 
     enviandoRef.current = true
 
+    const datos = {
+      titulo: formulario.titulo.trim(),
+      contenido: formulario.contenido.trim()
+    }
+
+    if (!leccion) {
+      datos.tipo = formulario.tipo
+    }
+
+    if (esCuestionario) {
+      datos.notaMinima = Number(formulario.notaMinima)
+    } else if (!leccion) {
+      datos.notaMinima = null
+    }
+
     try {
-      await onSubmit(
-        {
-          titulo: formulario.titulo.trim(),
-          contenido: formulario.contenido.trim()
-        },
-        {
-          archivoVideo,
-          quitarVideo
-        }
-      )
+      await onSubmit(datos, {
+        archivoVideo: esCuestionario ? null : archivoVideo,
+        quitarVideo: esCuestionario ? false : quitarVideo
+      })
     } finally {
       enviandoRef.current = false
     }
@@ -132,6 +161,40 @@ function FormularioLeccion({
   return (
     <form className="auth-form" onSubmit={manejarEnvio}>
       <ErrorMessage {...errorInfo} />
+
+      <label>Tipo de lección</label>
+      <div className="instructor-checkbox">
+        <label htmlFor="tipo-contenido">
+          <input
+            id="tipo-contenido"
+            type="radio"
+            name="tipo-leccion"
+            value="contenido"
+            checked={!esCuestionario}
+            disabled={Boolean(leccion) || guardando}
+            onChange={() => actualizarCampo('tipo', 'contenido')}
+          />
+          Contenido
+        </label>
+
+        <label htmlFor="tipo-cuestionario">
+          <input
+            id="tipo-cuestionario"
+            type="radio"
+            name="tipo-leccion"
+            value="cuestionario"
+            checked={esCuestionario}
+            disabled={Boolean(leccion) || guardando}
+            onChange={() => actualizarCampo('tipo', 'cuestionario')}
+          />
+          Cuestionario
+        </label>
+      </div>
+      {leccion && (
+        <span className="instructor-ayuda">
+          El tipo de una lección existente no se puede cambiar.
+        </span>
+      )}
 
       <label htmlFor="leccion-titulo">Título</label>
       <div className="auth-input">
@@ -150,13 +213,17 @@ function FormularioLeccion({
       </div>
       {errores.titulo && <p className="auth-error">{errores.titulo}</p>}
 
-      <label htmlFor="leccion-contenido">Contenido</label>
+      <label htmlFor="leccion-contenido">
+        {esCuestionario ? 'Instrucciones' : 'Contenido'}
+      </label>
       <textarea
         id="leccion-contenido"
         name="contenido"
         className="auth-textarea"
         required
-        placeholder="Escribe aquí el contenido de la lección"
+        placeholder={esCuestionario
+          ? 'Indicaciones para responder el cuestionario'
+          : 'Escribe aquí el contenido de la lección'}
         value={formulario.contenido}
         onChange={(evento) =>
           actualizarCampo('contenido', evento.target.value)
@@ -166,7 +233,33 @@ function FormularioLeccion({
         <p className="auth-error">{errores.contenido}</p>
       )}
 
-      {leccion?.videoPath && (
+      {esCuestionario && (
+        <>
+          <label htmlFor="leccion-nota-minima">Nota mínima de aprobación</label>
+          <div className="auth-input">
+            <ClipboardList size={19} />
+            <input
+              id="leccion-nota-minima"
+              name="notaMinima"
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              required
+              placeholder="Ejemplo: 70"
+              value={formulario.notaMinima}
+              onChange={(evento) =>
+                actualizarCampo('notaMinima', evento.target.value)
+              }
+            />
+          </div>
+          {errores.notaMinima && (
+            <p className="auth-error">{errores.notaMinima}</p>
+          )}
+        </>
+      )}
+
+      {!esCuestionario && leccion?.videoPath && (
         <>
           <div className="instructor-video-actual">
             <span>Esta lección ya tiene un video guardado.</span>
@@ -196,39 +289,43 @@ function FormularioLeccion({
         </>
       )}
 
-      <label htmlFor="leccion-video">Video (opcional)</label>
-      <div className="auth-input instructor-archivo">
-        <Video size={19} />
-        <input
-          ref={inputVideoRef}
-          id="leccion-video"
-          name="video"
-          type="file"
-          accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime"
-          disabled={guardando || quitarVideo}
-          onChange={seleccionarVideo}
-        />
-      </div>
-      <span className="instructor-ayuda">
-        <BookMarked size={13} /> MP4, WebM o MOV. Tamaño máximo: 100 MB.
-      </span>
-      {errores.video && <p className="auth-error">{errores.video}</p>}
-
-      {archivoVideo && (
-        <div className="instructor-video-actual">
-          <span className="instructor-nombre-archivo">
-            Archivo seleccionado: {archivoVideo.name}
+      {!esCuestionario && (
+        <>
+          <label htmlFor="leccion-video">Video (opcional)</label>
+          <div className="auth-input instructor-archivo">
+            <Video size={19} />
+            <input
+              ref={inputVideoRef}
+              id="leccion-video"
+              name="video"
+              type="file"
+              accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime"
+              disabled={guardando || quitarVideo}
+              onChange={seleccionarVideo}
+            />
+          </div>
+          <span className="instructor-ayuda">
+            <BookMarked size={13} /> MP4, WebM o MOV. Tamaño máximo: 100 MB.
           </span>
+          {errores.video && <p className="auth-error">{errores.video}</p>}
 
-          <button
-            type="button"
-            className="instructor-boton"
-            onClick={quitarArchivo}
-            disabled={guardando}
-          >
-            Quitar
-          </button>
-        </div>
+          {archivoVideo && (
+            <div className="instructor-video-actual">
+              <span className="instructor-nombre-archivo">
+                Archivo seleccionado: {archivoVideo.name}
+              </span>
+
+              <button
+                type="button"
+                className="instructor-boton"
+                onClick={quitarArchivo}
+                disabled={guardando}
+              >
+                Quitar
+              </button>
+            </div>
+          )}
+        </>
       )}
 
       <div className="instructor-form-acciones">

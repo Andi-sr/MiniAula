@@ -49,13 +49,18 @@ function FormularioPregunta({ pregunta, onGuardar, onCancelar }) {
     const textoEnunciado = enunciado.trim()
     const textos = opciones.map((opcion) => opcion.texto.trim())
 
-    if (!textoEnunciado) {
-      setError('Escribe el enunciado de la pregunta.')
+    if (textoEnunciado.length < 5 || textoEnunciado.length > 1000) {
+      setError('El enunciado debe tener entre 5 y 1000 caracteres.')
       return
     }
 
-    if (textos.length < 2 || textos.some((texto) => !texto)) {
-      setError('Agrega al menos dos opciones y completa todas las respuestas.')
+    if (textos.length < 2 || textos.length > 6) {
+      setError('La pregunta debe tener entre 2 y 6 opciones.')
+      return
+    }
+
+    if (textos.some((texto) => !texto || texto.length > 300)) {
+      setError('Completa todas las opciones con máximo 300 caracteres.')
       return
     }
 

@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertCircle,
   BarChart3,
   BookOpen,
   CheckCircle,
@@ -11,7 +10,7 @@ import {
 } from 'lucide-react'
 
 import { listarTodosCursosInstructor } from '../../services/instructor.service'
-import { adaptarEstadisticasInstructor } from '../../services/estadisticas.service'
+import { obtenerEstadisticasInstructor } from '../../services/estadisticas.service'
 import { esSesionExpirada, interpretarError } from '../../services/errores'
 import ErrorMessage from '../../components/ErrorMessage'
 import { useAuth } from '../../context/AuthContext'
@@ -34,18 +33,18 @@ const TARJETAS_RESULTADOS = [
 function valorEstadistica(estadisticas, clave) {
   if (!estadisticas) return '—'
 
-  const valor = clave === 'resultados'
-    ? estadisticas.resultados?.notaPromedio
-    : estadisticas[clave]
+  const valor = estadisticas[clave]
 
-  if (valor === null || valor === undefined) return 'Sin evaluaciones'
+  if (valor === null || valor === undefined) {
+    return clave === 'notaPromedio' ? 'Sin evaluaciones' : 'Sin datos'
+  }
 
   return clave === 'progresoPromedio' || clave === 'notaPromedio'
     ? `${valor}%`
     : valor
 }
 
-function TarjetaEstadistica({ etiqueta, valor, Icono, pendiente }) {
+function TarjetaEstadistica({ etiqueta, valor, Icono }) {
   return (
     <article className="estadistica-card">
       <div className="estadistica-card-icono">
@@ -53,7 +52,6 @@ function TarjetaEstadistica({ etiqueta, valor, Icono, pendiente }) {
       </div>
       <p>{etiqueta}</p>
       <strong>{valor}</strong>
-      {pendiente && <span>Pendiente de conexión</span>}
     </article>
   )
 }
@@ -68,7 +66,7 @@ function BarraLeccion({ leccion, maximo, destacada }) {
         <span>
           Lección {leccion.orden ?? '—'}: {leccion.titulo}
         </span>
-        <strong>{leccion.llegaron ?? '—'}</strong>
+        <strong>{llegaron}</strong>
       </div>
 
       <div className="estadistica-barra">
@@ -76,9 +74,8 @@ function BarraLeccion({ leccion, maximo, destacada }) {
       </div>
 
       <small>
-        {leccion.completaron === null || leccion.completaron === undefined
-          ? 'Completadas: no disponible'
-          : `Completaron: ${leccion.completaron}`}
+        Completaron: {leccion.completaron ?? 0} · Se detuvieron:{' '}
+        {leccion.detenidos ?? 0}
       </small>
     </div>
   )
@@ -89,13 +86,19 @@ function EstadisticasInstructor() {
 
   const [cursos, setCursos] = useState([])
   const [cursoSeleccionado, setCursoSeleccionado] = useState('')
-  const [cargando, setCargando] = useState(true)
-  const [errorInfo, setErrorInfo] = useState(null)
+  const [cargandoCursos, setCargandoCursos] = useState(true)
+  const [errorCursos, setErrorCursos] = useState(null)
+
+  const [estadisticas, setEstadisticas] = useState(null)
+  const [cargandoEstadisticas, setCargandoEstadisticas] = useState(false)
+  const [errorEstadisticas, setErrorEstadisticas] = useState(null)
+  const [intentoEstadisticas, setIntentoEstadisticas] = useState(0)
+  const controladorRef = useRef(null)
 
   const cargarCursos = useCallback(async () => {
     try {
-      setCargando(true)
-      setErrorInfo(null)
+      setCargandoCursos(true)
+      setErrorCursos(null)
 
       const respuesta = await listarTodosCursosInstructor()
       setCursos(respuesta.cursos)
@@ -106,9 +109,9 @@ function EstadisticasInstructor() {
       }
 
       setCursos([])
-      setErrorInfo(interpretarError(err, 'carga'))
+      setErrorCursos(interpretarError(err, 'carga'))
     } finally {
-      setCargando(false)
+      setCargandoCursos(false)
     }
   }, [cerrarSesion])
 
@@ -116,23 +119,76 @@ function EstadisticasInstructor() {
     Promise.resolve().then(() => cargarCursos())
   }, [cargarCursos])
 
-  const cursoActivoId = cursos.some(
-    (curso) => String(curso.id) === String(cursoSeleccionado)
-  )
-    ? cursoSeleccionado
-    : cursos[0]?.id || ''
+  const cursoActivoId = useMemo(() => {
+    const existe = cursos.some(
+      (curso) => String(curso.id) === String(cursoSeleccionado)
+    )
+
+    return existe ? cursoSeleccionado : cursos[0]?.id || ''
+  }, [cursos, cursoSeleccionado])
+
   const cursoActivo = cursos.find(
     (curso) => String(curso.id) === String(cursoActivoId)
   )
 
-  const estadisticas = adaptarEstadisticasInstructor(null)
+  useEffect(() => {
+    if (!cursoActivoId) return undefined
+
+    const controlador = new AbortController()
+    let activo = true
+
+    controladorRef.current?.abort()
+    controladorRef.current = controlador
+
+    Promise.resolve()
+      .then(() => {
+        setEstadisticas(null)
+        setCargandoEstadisticas(true)
+        setErrorEstadisticas(null)
+
+        return obtenerEstadisticasInstructor(cursoActivoId, {
+          signal: controlador.signal
+        })
+      })
+      .then((datos) => {
+        if (activo) setEstadisticas(datos)
+      })
+      .catch((err) => {
+        if (!activo || controlador.signal.aborted) return
+
+        if (esSesionExpirada(err)) {
+          cerrarSesion()
+          return
+        }
+
+        setEstadisticas(null)
+        setErrorEstadisticas(interpretarError(err, 'carga'))
+      })
+      .finally(() => {
+        if (activo) setCargandoEstadisticas(false)
+      })
+
+    return () => {
+      activo = false
+      controlador.abort()
+
+      if (controladorRef.current === controlador) {
+        controladorRef.current = null
+      }
+    }
+  }, [cursoActivoId, cerrarSesion, intentoEstadisticas])
+
   const lecciones = estadisticas?.lecciones || []
   const maximoLecciones = lecciones.reduce(
     (maximo, leccion) => Math.max(maximo, leccion.llegaron || 0),
     0
   )
-  const idMayorDisminucion = estadisticas?.mayorDisminucion?.hasta?.leccionId
+  const idLeccionMasDetencion = estadisticas?.leccionMasDetencion?.leccionId
   const sinEvaluaciones = !estadisticas?.resultados?.disponible
+
+  const reintentarEstadisticas = useCallback(() => {
+    setIntentoEstadisticas((intento) => intento + 1)
+  }, [])
 
   return (
     <section className="catalogo-page estadisticas-page">
@@ -146,15 +202,15 @@ function EstadisticasInstructor() {
         </div>
       </div>
 
-      {cargando ? (
+      {cargandoCursos ? (
         <div className="catalogo-estado">
           <div className="catalogo-cargando"></div>
           <p>Cargando tus cursos...</p>
         </div>
-      ) : errorInfo ? (
+      ) : errorCursos ? (
         <ErrorMessage
-          {...errorInfo}
-          onRetry={errorInfo.puedeReintentar ? cargarCursos : undefined}
+          {...errorCursos}
+          onRetry={errorCursos.puedeReintentar ? cargarCursos : undefined}
         />
       ) : cursos.length === 0 ? (
         <div className="catalogo-estado">
@@ -169,10 +225,7 @@ function EstadisticasInstructor() {
             <select
               id="curso-estadisticas"
               value={cursoActivoId}
-              onChange={(evento) => {
-                setCursoSeleccionado(evento.target.value)
-                setErrorInfo(null)
-              }}
+              onChange={(evento) => setCursoSeleccionado(evento.target.value)}
             >
               {cursos.map((curso) => (
                 <option key={curso.id} value={curso.id}>
@@ -182,104 +235,113 @@ function EstadisticasInstructor() {
             </select>
           </div>
 
-          <div className="estadisticas-tarjetas">
-            {TARJETAS_RESUMEN.map(({ clave, etiqueta, Icono }) => (
-              <TarjetaEstadistica
-                key={clave}
-                etiqueta={etiqueta}
-                valor={valorEstadistica(estadisticas, clave)}
-                Icono={Icono}
-                pendiente={!estadisticas}
-              />
-            ))}
-          </div>
-
-          <div className="estadisticas-aviso">
-            <AlertCircle size={20} />
-            <div>
-              <strong>Estadísticas en preparación.</strong>
-              <p>
-                Las estadísticas estarán disponibles cuando la API esté
-                conectada. Mientras tanto, {cursoActivo?.titulo || 'el curso'}
-                {' '}no tiene datos de ejemplo.
-              </p>
+          {cargandoEstadisticas ? (
+            <div className="catalogo-estado">
+              <div className="catalogo-cargando"></div>
+              <p>Cargando estadísticas de {cursoActivo?.titulo || 'este curso'}...</p>
             </div>
-          </div>
-
-          <section className="estadisticas-seccion">
-            <div className="estadisticas-seccion-titulo">
-              <BarChart3 size={22} />
-              <div>
-                <h2>Estudiantes por lección</h2>
-                <p>Avance real del curso, lección por lección.</p>
-              </div>
+          ) : errorEstadisticas ? (
+            <ErrorMessage
+              {...errorEstadisticas}
+              onRetry={
+                errorEstadisticas.puedeReintentar
+                  ? reintentarEstadisticas
+                  : undefined
+              }
+            />
+          ) : !estadisticas ? (
+            <div className="catalogo-estado">
+              <p>No hay estadísticas disponibles para este curso.</p>
             </div>
-
-            {estadisticas && estadisticas.inscritos === 0 ? (
-              <p className="estadisticas-vacio">
-                Todavía no hay estudiantes inscritos en este curso.
-              </p>
-            ) : lecciones.length > 0 ? (
-              <div className="estadisticas-lecciones">
-                {lecciones.map((leccion) => (
-                  <BarraLeccion
-                    key={leccion.leccionId || leccion.titulo}
-                    leccion={leccion}
-                    maximo={maximoLecciones}
-                    destacada={leccion.leccionId === idMayorDisminucion}
+          ) : (
+            <>
+              <div className="estadisticas-tarjetas">
+                {TARJETAS_RESUMEN.map(({ clave, etiqueta, Icono }) => (
+                  <TarjetaEstadistica
+                    key={clave}
+                    etiqueta={etiqueta}
+                    valor={valorEstadistica(estadisticas, clave)}
+                    Icono={Icono}
                   />
                 ))}
               </div>
-            ) : (
-              <p className="estadisticas-vacio">
-                Aún no hay información suficiente para identificar dónde
-                disminuye el avance.
-              </p>
-            )}
 
-            {estadisticas?.mayorDisminucion && (
-              <div className="estadisticas-disminucion">
-                <TrendingUp size={19} />
-                <p>
-                  {estadisticas.mayorDisminucion.diferencia} estudiantes
-                  {' '}llegaron a la lección {estadisticas.mayorDisminucion.desde.orden}
-                  {' '}({estadisticas.mayorDisminucion.desde.titulo}), pero no
-                  {' '}avanzaron a la lección {estadisticas.mayorDisminucion.hasta.orden}
-                  {' '}({estadisticas.mayorDisminucion.hasta.titulo}).
-                </p>
-              </div>
-            )}
-          </section>
-
-          <section className="estadisticas-seccion">
-            <div className="estadisticas-seccion-titulo">
-              <ClipboardList size={22} />
-              <div>
-                <h2>Resultados de evaluaciones</h2>
-                <p>Resumen agregado, sin notas individuales.</p>
-              </div>
-            </div>
-
-            {sinEvaluaciones ? (
-              <p className="estadisticas-vacio">Sin evaluaciones</p>
-            ) : (
-              <div className="estadisticas-resultados">
-                {TARJETAS_RESULTADOS.map(({ clave, etiqueta }) => (
-                  <div key={clave} className="estadisticas-resultado">
-                    <span>{etiqueta}</span>
-                    <strong>
-                      {estadisticas.resultados[clave] === null ||
-                      estadisticas.resultados[clave] === undefined
-                        ? '—'
-                        : clave === 'notaPromedio'
-                          ? `${estadisticas.resultados[clave]}%`
-                          : estadisticas.resultados[clave]}
-                    </strong>
+              <section className="estadisticas-seccion">
+                <div className="estadisticas-seccion-titulo">
+                  <BarChart3 size={22} />
+                  <div>
+                    <h2>Estudiantes por lección</h2>
+                    <p>Avance real del curso, lección por lección.</p>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                </div>
+
+                {estadisticas.inscritos === 0 ? (
+                  <p className="estadisticas-vacio">
+                    Todavía no hay estudiantes inscritos en este curso.
+                  </p>
+                ) : lecciones.length > 0 ? (
+                  <div className="estadisticas-lecciones">
+                    {lecciones.map((leccion) => (
+                      <BarraLeccion
+                        key={leccion.leccionId || leccion.titulo}
+                        leccion={leccion}
+                        maximo={maximoLecciones}
+                        destacada={leccion.leccionId === idLeccionMasDetencion}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="estadisticas-vacio">
+                    Este curso todavía no tiene lecciones registradas.
+                  </p>
+                )}
+
+                {estadisticas.leccionMasDetencion && (
+                  <div className="estadisticas-disminucion">
+                    <TrendingUp size={19} />
+                    <p>
+                      {estadisticas.leccionMasDetencion.detenidos} estudiantes
+                      {' '}se detuvieron en la lección{' '}
+                      {estadisticas.leccionMasDetencion.orden ?? '—'} (
+                      {estadisticas.leccionMasDetencion.titulo}).
+                    </p>
+                  </div>
+                )}
+              </section>
+
+              <section className="estadisticas-seccion">
+                <div className="estadisticas-seccion-titulo">
+                  <ClipboardList size={22} />
+                  <div>
+                    <h2>Resultados de evaluaciones</h2>
+                    <p>Resumen agregado, sin notas individuales.</p>
+                  </div>
+                </div>
+
+                {sinEvaluaciones ? (
+                  <p className="estadisticas-vacio">Sin evaluaciones</p>
+                ) : (
+                  <div className="estadisticas-resultados">
+                    {TARJETAS_RESULTADOS.map(({ clave, etiqueta }) => (
+                      <div key={clave} className="estadisticas-resultado">
+                        <span>{etiqueta}</span>
+                        <strong>
+                          {estadisticas.resultados[clave] === null ||
+                          estadisticas.resultados[clave] === undefined
+                            ? clave === 'notaPromedio'
+                              ? 'Sin evaluaciones'
+                              : '—'
+                            : clave === 'notaPromedio'
+                              ? `${estadisticas.resultados[clave]}%`
+                              : estadisticas.resultados[clave]}
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
         </>
       )}
     </section>

@@ -8,6 +8,7 @@ import {
   ChevronDown,
   GraduationCap,
   AlertCircle,
+  ClipboardList,
   Lock,
   PlayCircle
 } from 'lucide-react'
@@ -34,6 +35,11 @@ function obtenerEstado(estado) {
 
 function esPermitida(leccion) {
   return leccion?.estado === 'actual' || leccion?.estado === 'completada'
+}
+
+function rutaLeccion(cursoId, leccion) {
+  const ruta = `/mis-cursos/${cursoId}/lecciones/${leccion.id}`
+  return leccion.tipo === 'cuestionario' ? `${ruta}/cuestionario` : ruta
 }
 
 function construirTemario(progreso) {
@@ -97,8 +103,28 @@ function LeccionAprendizaje() {
         let cursoInscrito = null
 
         try {
-          const respuestaTemario = await api.get(`/inscripciones/cursos/${id}`)
-          temario = respuestaTemario.data.temario || []
+          const [respuestaTemario, respuestaProgreso] = await Promise.all([
+            api.get(`/inscripciones/cursos/${id}`),
+            api.get(`/cursos/${id}/progreso/lecciones`)
+          ])
+
+          const tipos = new Map()
+          const grupos = [
+            respuestaProgreso.data.completadas,
+            respuestaProgreso.data.pendientes,
+            respuestaProgreso.data.bloqueadas
+          ]
+
+          grupos.forEach((grupo) => {
+            (grupo || []).forEach((leccion) => {
+              tipos.set(leccion.id, leccion.tipo)
+            })
+          })
+
+          temario = (respuestaTemario.data.temario || []).map((leccion) => ({
+            ...leccion,
+            tipo: tipos.get(leccion.id) || leccion.tipo
+          }))
           cursoInscrito = respuestaTemario.data.curso || null
         } catch (err) {
           if (esSesionExpirada(err)) throw err
@@ -251,6 +277,7 @@ function LeccionAprendizaje() {
     (item) => Number(item.id) === Number(leccion.id)
   )
   const tieneContenido = Boolean(leccion.contenido || leccion.videoPath)
+  const esCuestionario = leccion.tipo === 'cuestionario'
 
   const reintentarError = () => {
     if (errorInfo?.origen === 'accion') {
@@ -343,7 +370,7 @@ function LeccionAprendizaje() {
                 return permitida ? (
                   <Link
                     key={item.id}
-                    to={`/mis-cursos/${id}/lecciones/${item.id}`}
+                    to={rutaLeccion(id, item)}
                     className={`leccion-temario-item ${estado.clase}`}
                     aria-current={
                       Number(item.id) === Number(leccion.id) ? 'step' : undefined
@@ -395,15 +422,22 @@ function LeccionAprendizaje() {
               />
             )}
 
-            {leccion.tipo === 'cuestionario' ? (
+            {esCuestionario ? (
               <div className="leccion-aviso">
-                <AlertCircle size={22} />
+                <ClipboardList size={22} />
                 <div>
-                  <strong>Evaluación pendiente de integración.</strong>
+                  <strong>Evaluación disponible.</strong>
                   <p>
-                    La pantalla de cuestionario está preparada, pero el backend
-                    todavía no expone preguntas ni calificaciones.
+                    Responde el cuestionario para obtener tu nota. La nota
+                    mínima de aprobación es {leccion.notaMinima ?? 60} / 100.
                   </p>
+                  <Link
+                    className="primary-button"
+                    to={`/mis-cursos/${id}/lecciones/${leccion.id}/cuestionario`}
+                  >
+                    Ir al cuestionario
+                    <ArrowRight size={16} />
+                  </Link>
                 </div>
               </div>
             ) : (
@@ -433,36 +467,38 @@ function LeccionAprendizaje() {
               {puedeAnterior && (
                 <Link
                   className="leccion-nav"
-                  to={`/mis-cursos/${id}/lecciones/${anterior.id}`}
+                  to={rutaLeccion(id, anterior)}
                 >
                   <ArrowLeft size={17} />
                   Anterior
                 </Link>
               )}
 
-              {yaCompletada ? (
-                <div className="leccion-finalizada">
-                  <CheckCircle size={20} />
-                  <span>Lección completada</span>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="leccion-completar"
-                  onClick={marcarCompletada}
-                  disabled={completando || !tieneContenido}
-                >
-                  <CheckCircle size={19} />
-                  {completando
-                    ? 'Guardando progreso...'
-                    : 'Marcar como completada'}
-                </button>
+              {!esCuestionario && (
+                yaCompletada ? (
+                  <div className="leccion-finalizada">
+                    <CheckCircle size={20} />
+                    <span>Lección completada</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="leccion-completar"
+                    onClick={marcarCompletada}
+                    disabled={completando || !tieneContenido}
+                  >
+                    <CheckCircle size={19} />
+                    {completando
+                      ? 'Guardando progreso...'
+                      : 'Marcar como completada'}
+                  </button>
+                )
               )}
 
               {puedeSiguiente && (
                 <Link
                   className="leccion-completar"
-                  to={`/mis-cursos/${id}/lecciones/${siguiente.id}`}
+                  to={rutaLeccion(id, siguiente)}
                 >
                   Siguiente lección
                   <ArrowRight size={17} />

@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
   CheckCircle,
   ClipboardList,
   Pencil,
@@ -12,25 +14,86 @@ import {
 
 import FormularioPregunta from './FormularioPregunta'
 import ModalConfirmacion from './ModalConfirmacion'
+import {
+  crearPreguntaCuestionario,
+  editarLeccion,
+  editarPreguntaCuestionario,
+  eliminarPreguntaCuestionario,
+  listarPreguntasCuestionario,
+  reordenarPreguntasCuestionario
+} from '../services/instructor.service'
+import { interpretarError } from '../services/errores'
 import './Cuestionarios.css'
 
 function crearBorrador(leccion) {
   return {
-    titulo: '',
-    instrucciones: '',
-    notaMinima: '',
+    titulo: leccion?.titulo || '',
+    instrucciones: leccion?.contenido || '',
+    notaMinima: leccion?.notaMinima ?? '',
     preguntas: [],
     leccionId: leccion?.id ?? null,
     leccionTitulo: leccion?.titulo || ''
   }
 }
 
-function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
+function normalizarPregunta(pregunta) {
+  return {
+    id: pregunta.id ?? null,
+    enunciado: pregunta.enunciado || '',
+    opciones: Array.isArray(pregunta.opciones) ? [...pregunta.opciones] : [],
+    correcta: Number(pregunta.correcta ?? 0),
+    orden: Number(pregunta.orden ?? 0)
+  }
+}
+
+function cuerpoPregunta(pregunta) {
+  return {
+    enunciado: pregunta.enunciado.trim(),
+    opciones: pregunta.opciones.map((opcion) => opcion.trim()),
+    correcta: Number(pregunta.correcta)
+  }
+}
+
+function clavePregunta(pregunta) {
+  return JSON.stringify(cuerpoPregunta(pregunta))
+}
+
+function GestionCuestionario({ leccion, onCerrar, onActualizado }) {
   const [borrador, setBorrador] = useState(() => crearBorrador(leccion))
+  const [originales, setOriginales] = useState(new Map())
+  const [eliminadas, setEliminadas] = useState([])
   const [preguntaEditando, setPreguntaEditando] = useState(null)
   const [confirmacion, setConfirmacion] = useState(null)
   const [estado, setEstado] = useState(null)
+  const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
+
+  const cargarPreguntas = useCallback(async () => {
+    if (!leccion?.id) return
+
+    try {
+      setCargando(true)
+      const { data } = await listarPreguntasCuestionario(leccion.id)
+      const preguntas = (data.preguntas || []).map(normalizarPregunta)
+
+      setBorrador((actual) => ({ ...actual, preguntas }))
+      setOriginales(new Map(
+        preguntas.map((pregunta) => [pregunta.id, clavePregunta(pregunta)])
+      ))
+      setEliminadas([])
+    } catch (err) {
+      setEstado({
+        tipo: 'error',
+        mensaje: interpretarError(err, 'carga').mensaje
+      })
+    } finally {
+      setCargando(false)
+    }
+  }, [leccion])
+
+  useEffect(() => {
+    Promise.resolve().then(() => cargarPreguntas())
+  }, [cargarPreguntas])
 
   useEffect(() => {
     const cerrarConEscape = (evento) => {
@@ -42,8 +105,6 @@ function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
     document.addEventListener('keydown', cerrarConEscape)
     return () => document.removeEventListener('keydown', cerrarConEscape)
   }, [confirmacion, onCerrar, preguntaEditando])
-
-  const backendDisponible = typeof onGuardar === 'function'
 
   const abrirNuevaPregunta = () => {
     setEstado(null)
@@ -58,11 +119,17 @@ function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
   const guardarPregunta = (pregunta) => {
     setBorrador((actual) => {
       const preguntas = [...actual.preguntas]
+      const normalizada = normalizarPregunta(pregunta)
 
       if (preguntaEditando.indice >= 0) {
-        preguntas[preguntaEditando.indice] = pregunta
+        preguntas[preguntaEditando.indice] = {
+          ...preguntas[preguntaEditando.indice],
+          enunciado: normalizada.enunciado,
+          opciones: normalizada.opciones,
+          correcta: normalizada.correcta
+        }
       } else {
-        preguntas.push(pregunta)
+        preguntas.push(normalizada)
       }
 
       return { ...actual, preguntas }
@@ -71,12 +138,18 @@ function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
     setPreguntaEditando(null)
     setEstado({
       tipo: 'info',
-      mensaje: 'Pregunta agregada al borrador. Todavía no se ha guardado en el servidor.'
+      mensaje: 'Pregunta lista. Guarda el cuestionario para persistir los cambios.'
     })
   }
 
   const confirmarEliminacion = () => {
     if (confirmacion === null) return
+
+    const pregunta = borrador.preguntas[confirmacion]
+
+    if (pregunta?.id) {
+      setEliminadas((actual) => [...actual, pregunta.id])
+    }
 
     setBorrador((actual) => ({
       ...actual,
@@ -85,67 +158,151 @@ function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
     setConfirmacion(null)
     setEstado({
       tipo: 'info',
-      mensaje: 'Pregunta eliminada del borrador. Todavía no se ha guardado en el servidor.'
+      mensaje: 'Pregunta eliminada. Guarda el cuestionario para persistir los cambios.'
     })
+  }
+
+  const moverPregunta = (indice, direccion) => {
+    const destino = indice + direccion
+
+    if (destino < 0 || destino >= borrador.preguntas.length) return
+
+    setBorrador((actual) => {
+      const preguntas = [...actual.preguntas]
+      const temporal = preguntas[indice]
+      preguntas[indice] = preguntas[destino]
+      preguntas[destino] = temporal
+
+      return { ...actual, preguntas }
+    })
+  }
+
+  const validar = () => {
+    const titulo = borrador.titulo.trim()
+    const instrucciones = borrador.instrucciones.trim()
+    const nota = Number(borrador.notaMinima)
+
+    if (titulo.length < 3 || titulo.length > 150) {
+      return 'El título debe tener entre 3 y 150 caracteres.'
+    }
+
+    if (!instrucciones) {
+      return 'Agrega una instrucción o contenido para el cuestionario.'
+    }
+
+    if (
+      borrador.notaMinima === '' ||
+      !Number.isInteger(nota) ||
+      nota < 0 ||
+      nota > 100
+    ) {
+      return 'La nota mínima debe ser un entero entre 0 y 100.'
+    }
+
+    if (borrador.preguntas.length === 0) {
+      return 'Agrega al menos una pregunta antes de guardar.'
+    }
+
+    for (const pregunta of borrador.preguntas) {
+      const cuerpo = cuerpoPregunta(pregunta)
+
+      if (
+        cuerpo.enunciado.length < 5 ||
+        cuerpo.enunciado.length > 1000
+      ) {
+        return `La pregunta "${cuerpo.enunciado.slice(0, 40)}" debe tener entre 5 y 1000 caracteres.`
+      }
+
+      if (
+        cuerpo.opciones.length < 2 ||
+        cuerpo.opciones.length > 6 ||
+        cuerpo.opciones.some((opcion) => !opcion || opcion.length > 300)
+      ) {
+        return 'Cada pregunta debe tener entre 2 y 6 opciones válidas.'
+      }
+
+      if (
+        !Number.isInteger(cuerpo.correcta) ||
+        cuerpo.correcta < 0 ||
+        cuerpo.correcta >= cuerpo.opciones.length
+      ) {
+        return 'Revisa la respuesta correcta de cada pregunta.'
+      }
+    }
+
+    return ''
   }
 
   const intentarGuardar = async () => {
     setEstado(null)
 
-    if (!borrador.titulo.trim()) {
-      setEstado({
-        tipo: 'error',
-        mensaje: 'Escribe el título del cuestionario.'
-      })
-      return
-    }
+    const mensajeValidacion = validar()
 
-    if (borrador.preguntas.length === 0) {
-      setEstado({
-        tipo: 'error',
-        mensaje: 'Agrega al menos una pregunta antes de continuar.'
-      })
-      return
-    }
-
-    const nota = borrador.notaMinima === ''
-      ? null
-      : Number(borrador.notaMinima)
-
-    if (nota !== null && (!Number.isFinite(nota) || nota < 0)) {
-      setEstado({
-        tipo: 'error',
-        mensaje: 'La nota mínima debe ser un número válido.'
-      })
-      return
-    }
-
-    if (!backendDisponible) {
-      setEstado({
-        tipo: 'error',
-        mensaje: 'El backend de cuestionarios todavía no está disponible. El borrador no se ha guardado.'
-      })
+    if (mensajeValidacion) {
+      setEstado({ tipo: 'error', mensaje: mensajeValidacion })
       return
     }
 
     try {
       setGuardando(true)
 
-      await onGuardar({
-        ...borrador,
+      await editarLeccion(leccion.id, {
         titulo: borrador.titulo.trim(),
-        instrucciones: borrador.instrucciones.trim(),
-        notaMinima: nota
+        contenido: borrador.instrucciones.trim(),
+        notaMinima: Number(borrador.notaMinima)
       })
 
+      for (const id of eliminadas) {
+        await eliminarPreguntaCuestionario(id)
+      }
+
+      const idsFinales = []
+
+      for (const pregunta of borrador.preguntas) {
+        const cuerpo = cuerpoPregunta(pregunta)
+
+        if (pregunta.id && originales.get(pregunta.id) !== JSON.stringify(cuerpo)) {
+          const { data } = await editarPreguntaCuestionario(pregunta.id, cuerpo)
+          idsFinales.push(data.pregunta?.id ?? pregunta.id)
+          continue
+        }
+
+        if (pregunta.id) {
+          idsFinales.push(pregunta.id)
+          continue
+        }
+
+        const { data } = await crearPreguntaCuestionario(leccion.id, cuerpo)
+        idsFinales.push(data.pregunta?.id)
+      }
+
+      if (idsFinales.every((id) => id)) {
+        await reordenarPreguntasCuestionario(leccion.id, idsFinales)
+      }
+
+      const preguntasGuardadas = borrador.preguntas.map((pregunta, indice) => ({
+        ...pregunta,
+        id: idsFinales[indice] ?? pregunta.id,
+        orden: indice + 1
+      }))
+
+      setBorrador((actual) => ({ ...actual, preguntas: preguntasGuardadas }))
+      setOriginales(new Map(
+        preguntasGuardadas.map((pregunta) => [
+          pregunta.id,
+          clavePregunta(pregunta)
+        ])
+      ))
+      setEliminadas([])
       setEstado({
         tipo: 'exito',
         mensaje: 'Cuestionario guardado correctamente.'
       })
+      onActualizado?.()
     } catch (err) {
       setEstado({
         tipo: 'error',
-        mensaje: err?.respuesta?.data?.error?.message || 'No pudimos guardar el cuestionario. Intenta nuevamente.'
+        mensaje: interpretarError(err, 'leccion').mensaje
       })
     } finally {
       setGuardando(false)
@@ -180,11 +337,10 @@ function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
 
         <div className="cuestionario-modal-body">
           <div className="cuestionario-aviso">
-            <AlertCircle size={19} />
+            <ClipboardList size={19} />
             <p>
-              Preparación RF-14: el borrador funciona en esta pantalla. La
-              conexión con preguntas, intentos y calificación se activará
-              cuando el backend expose los endpoints.
+              Configura la nota mínima y administra las preguntas. Los cambios
+              se guardan en el servidor al presionar "Guardar cuestionario".
             </p>
           </div>
 
@@ -220,9 +376,10 @@ function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
               <input
                 type="number"
                 min="0"
+                max="100"
                 step="1"
                 value={borrador.notaMinima}
-                placeholder="Según regla del backend"
+                placeholder="Ejemplo: 70"
                 onChange={(evento) => setBorrador((actual) => ({
                   ...actual,
                   notaMinima: evento.target.value
@@ -235,7 +392,11 @@ function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
             <div className="cuestionario-lista-cabecera">
               <div>
                 <h3>Preguntas</h3>
-                <p>{borrador.preguntas.length} en este borrador</p>
+                <p>
+                  {cargando
+                    ? 'Cargando preguntas...'
+                    : `${borrador.preguntas.length} en este cuestionario`}
+                </p>
               </div>
 
               <button
@@ -248,9 +409,11 @@ function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
               </button>
             </div>
 
-            {borrador.preguntas.length === 0 ? (
+            {cargando ? (
+              <p className="cuestionario-vacio">Cargando preguntas...</p>
+            ) : borrador.preguntas.length === 0 ? (
               <p className="cuestionario-vacio">
-                Todavía no hay preguntas en este borrador.
+                Todavía no hay preguntas en este cuestionario.
               </p>
             ) : (
               borrador.preguntas.map((pregunta, indice) => (
@@ -261,6 +424,28 @@ function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
                     </h4>
 
                     <div className="cuestionario-pregunta-acciones">
+                      <button
+                        type="button"
+                        className="cuestionario-icono"
+                        aria-label={`Subir pregunta ${indice + 1}`}
+                        title="Subir pregunta"
+                        disabled={indice === 0}
+                        onClick={() => moverPregunta(indice, -1)}
+                      >
+                        <ArrowUp size={15} />
+                      </button>
+
+                      <button
+                        type="button"
+                        className="cuestionario-icono"
+                        aria-label={`Bajar pregunta ${indice + 1}`}
+                        title="Bajar pregunta"
+                        disabled={indice === borrador.preguntas.length - 1}
+                        onClick={() => moverPregunta(indice, 1)}
+                      >
+                        <ArrowDown size={15} />
+                      </button>
+
                       <button
                         type="button"
                         className="cuestionario-icono"
@@ -326,7 +511,7 @@ function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
           <button
             type="button"
             className="primary-button"
-            disabled={guardando}
+            disabled={guardando || cargando}
             onClick={intentarGuardar}
           >
             <Save size={16} />
@@ -361,7 +546,7 @@ function GestionCuestionario({ leccion, onCerrar, onGuardar }) {
         <ModalConfirmacion
           abierto={confirmacion !== null}
           titulo="Eliminar pregunta"
-          mensaje="¿Eliminar esta pregunta del borrador?"
+          mensaje="¿Eliminar esta pregunta del cuestionario?"
           confirmarTexto="Eliminar"
           onConfirmar={confirmarEliminacion}
           onCancelar={() => setConfirmacion(null)}

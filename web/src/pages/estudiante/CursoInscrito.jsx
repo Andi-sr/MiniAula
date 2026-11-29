@@ -28,6 +28,11 @@ function obtenerEstadoProgreso(estado) {
   return ESTADOS_PROGRESO[estado] || estado
 }
 
+function rutaLeccion(cursoId, leccion) {
+  const ruta = `/mis-cursos/${cursoId}/lecciones/${leccion.id}`
+  return leccion.tipo === 'cuestionario' ? `${ruta}/cuestionario` : ruta
+}
+
 function CursoInscrito() {
   const { id } = useParams()
   const { cerrarSesion } = useAuth()
@@ -44,7 +49,36 @@ function CursoInscrito() {
         setErrorInfo(null)
 
         const respuesta = await api.get(`/inscripciones/cursos/${id}`)
-        setDatos(respuesta.data)
+        let datosProgreso = {}
+
+        try {
+          const respuestaProgreso = await api.get(
+            `/cursos/${id}/progreso/lecciones`
+          )
+          datosProgreso = respuestaProgreso.data
+        } catch (err) {
+          if (esSesionExpirada(err)) throw err
+        }
+
+        const tipos = new Map()
+        const grupos = [
+          datosProgreso.completadas,
+          datosProgreso.pendientes,
+          datosProgreso.bloqueadas
+        ]
+
+        grupos.forEach((grupo) => {
+          (grupo || []).forEach((leccion) => {
+            tipos.set(leccion.id, leccion.tipo)
+          })
+        })
+
+        const temario = (respuesta.data.temario || []).map((leccion) => ({
+          ...leccion,
+          tipo: tipos.get(leccion.id) || leccion.tipo
+        }))
+
+        setDatos({ ...respuesta.data, temario })
       } catch (err) {
         if (esSesionExpirada(err)) {
           cerrarSesion()
@@ -217,7 +251,7 @@ function CursoInscrito() {
                   ) {
                     return (
                       <Link
-                        to={`/mis-cursos/${id}/lecciones/${leccion.id}`}
+                        to={rutaLeccion(id, leccion)}
                         className={`curso-inscrito-leccion ${estado.clase} curso-leccion-enlace`}
                         key={leccion.id}
                       >

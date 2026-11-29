@@ -11,6 +11,10 @@ import {
 } from '../controllers/leccion.controller.js';
 
 import {
+    consultarEstadisticasCurso
+} from '../controllers/estadisticas.controller.js';
+
+import {
     autenticar,
     autorizarRoles
 } from '../middlewares/auth.middleware.js';
@@ -37,6 +41,15 @@ router.get(
     autorizarRoles('instructor'),
     validarListadoCursos,
     consultarMisCursos
+);
+
+router.get(
+    '/cursos/:id/estadisticas',
+    autenticar,
+    autorizarRoles('instructor'),
+    validarIdCurso,
+    verificarPropietarioCurso,
+    consultarEstadisticasCurso
 );
 
 router.get(

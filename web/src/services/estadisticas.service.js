@@ -1,3 +1,5 @@
+import api from './api'
+
 function numeroSeguro(valor) {
   if (valor === null || valor === undefined || valor === '') return null
 
@@ -6,60 +8,70 @@ function numeroSeguro(valor) {
   return Number.isFinite(numero) ? numero : null
 }
 
+function adaptarLeccionMasDetencion(datos) {
+  const bruta = datos.leccionMasDetencion
+
+  if (!bruta || typeof bruta !== 'object' || Array.isArray(bruta)) {
+    return null
+  }
+
+  const leccionId = numeroSeguro(bruta.leccionId ?? bruta.id)
+  const detenidos = numeroSeguro(bruta.detenidos) ?? 0
+
+  if (leccionId === null || detenidos <= 0) return null
+
+  return {
+    leccionId,
+    orden: numeroSeguro(bruta.orden),
+    titulo: String(bruta.titulo || 'Lección sin título'),
+    detenidos
+  }
+}
+
 export function adaptarEstadisticasInstructor(datos) {
   if (!datos || typeof datos !== 'object' || Array.isArray(datos)) {
     return null
   }
 
   const lecciones = Array.isArray(datos.lecciones)
-    ? [...datos.lecciones]
+    ? datos.lecciones
       .map((leccion) => ({
-        leccionId: leccion.leccionId ?? leccion.id ?? null,
+        leccionId: numeroSeguro(leccion.leccionId ?? leccion.id),
         orden: numeroSeguro(leccion.orden),
         titulo: String(leccion.titulo || 'Lección sin título'),
-        llegaron: numeroSeguro(leccion.llegaron),
-        completaron: numeroSeguro(leccion.completaron)
+        tipo: String(leccion.tipo || ''),
+        llegaron: numeroSeguro(leccion.llegaron) ?? 0,
+        completaron: numeroSeguro(leccion.completaron) ?? 0,
+        detenidos: numeroSeguro(leccion.detenidos) ?? 0
       }))
       .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
     : []
 
-  let mayorDisminucion = null
-
-  for (let indice = 1; indice < lecciones.length; indice += 1) {
-    const anterior = lecciones[indice - 1]
-    const actual = lecciones[indice]
-
-    if (anterior.llegaron === null || actual.llegaron === null) continue
-
-    const diferencia = anterior.llegaron - actual.llegaron
-
-    if (diferencia <= 0) continue
-
-    if (!mayorDisminucion || diferencia > mayorDisminucion.diferencia) {
-      mayorDisminucion = {
-        desde: anterior,
-        hasta: actual,
-        diferencia
-      }
-    }
-  }
-
   const resultadosBrutos = datos.resultados || {}
 
   return {
-    cursoId: datos.cursoId ?? null,
-    inscritos: numeroSeguro(datos.inscritos),
+    cursoId: numeroSeguro(datos.cursoId),
+    inscritos: numeroSeguro(datos.inscritos) ?? 0,
     progresoPromedio: numeroSeguro(datos.progresoPromedio),
     notaPromedio: numeroSeguro(datos.notaPromedio),
-    completaronCurso: numeroSeguro(datos.completaronCurso),
+    completaronCurso: numeroSeguro(datos.completaronCurso) ?? 0,
     lecciones,
-    mayorDisminucion,
+    leccionMasDetencion: adaptarLeccionMasDetencion(datos),
     resultados: {
       disponible: Boolean(resultadosBrutos.disponible),
-      evaluados: numeroSeguro(resultadosBrutos.evaluados),
+      evaluados: numeroSeguro(resultadosBrutos.evaluados) ?? 0,
       notaPromedio: numeroSeguro(resultadosBrutos.notaPromedio),
-      aprobados: numeroSeguro(resultadosBrutos.aprobados),
-      agotaronIntentos: numeroSeguro(resultadosBrutos.agotaronIntentos)
+      aprobados: numeroSeguro(resultadosBrutos.aprobados) ?? 0,
+      agotaronIntentos: numeroSeguro(resultadosBrutos.agotaronIntentos) ?? 0
     }
   }
+}
+
+export async function obtenerEstadisticasInstructor(cursoId, { signal } = {}) {
+  const { data } = await api.get(
+    `/instructor/cursos/${cursoId}/estadisticas`,
+    { signal }
+  )
+
+  return adaptarEstadisticasInstructor(data)
 }

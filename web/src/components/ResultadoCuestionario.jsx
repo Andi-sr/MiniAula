@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, CheckCircle, ArrowRight } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CheckCircle, ArrowRight, RotateCcw } from 'lucide-react'
 
-function ResultadoCuestionario({ resultado, siguienteHref, temarioHref }) {
+function ResultadoCuestionario({ resultado, siguienteHref, temarioHref, onReiniciar }) {
   const aprobado = resultado.aprobado
   const claseEstado = aprobado === true
     ? 'aprobado'
@@ -63,6 +63,17 @@ function ResultadoCuestionario({ resultado, siguienteHref, temarioHref }) {
             Siguiente lección
             <ArrowRight size={16} />
           </Link>
+        )}
+
+        {onReiniciar && (
+          <button
+            type="button"
+            className="primary-button"
+            onClick={onReiniciar}
+          >
+            <RotateCcw size={16} />
+            Intentar de nuevo
+          </button>
         )}
 
         <Link to={temarioHref} className="secondary-button">

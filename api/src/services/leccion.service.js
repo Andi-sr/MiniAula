@@ -52,12 +52,31 @@ function comprobarLeccion(leccion, cursoId) {
             'La leccion no existe'
         );
     }
+}
 
-    if (leccion.tipo !== 'contenido') {
+function comprobarVideoCuestionario(tipo, archivoVideo) {
+    if (tipo === 'cuestionario' && archivoVideo) {
         throw new AppError(
             409,
             'INVALID_LESSON_TYPE',
-            'Esta operacion es solo para lecciones de contenido'
+            'Los cuestionarios no pueden tener video'
+        );
+    }
+}
+
+function comprobarNotaMinimaCuestionario(tipo, notaMinima) {
+    if (
+        tipo === 'cuestionario' &&
+        (notaMinima === undefined || notaMinima === null)
+    ) {
+        throw new AppError(
+            422,
+            'VALIDATION_ERROR',
+            'La nota mínima es obligatoria para cuestionarios',
+            [{
+                campo: 'notaMinima',
+                mensaje: 'La nota mínima es obligatoria para cuestionarios'
+            }]
         );
     }
 }
@@ -81,6 +100,9 @@ export async function crearNuevaLeccion(
     datos,
     archivoVideo = null
 ) {
+    comprobarVideoCuestionario(datos.tipo, archivoVideo);
+    comprobarNotaMinimaCuestionario(datos.tipo, datos.notaMinima);
+
     const video = tieneArchivoVideoValido(archivoVideo)
         ? await guardarVideoNuevo(archivoVideo)
         : null;
@@ -103,12 +125,14 @@ export async function crearNuevaLeccion(
 
                 return await crearLeccionBD({
                     titulo: datos.titulo,
-                    tipo: 'contenido',
+                    tipo: datos.tipo ?? 'contenido',
                     contenido: datos.contenido,
                     videoUrl: null,
                     videoPath: video ? video.relativa : null,
                     orden,
-                    notaMinima: null,
+                    notaMinima: datos.tipo === 'cuestionario'
+                        ? datos.notaMinima
+                        : null,
                     cursoId
                 }, transaction);
             }
@@ -135,6 +159,8 @@ export async function modificarLeccion(
     datos,
     archivoVideo = null
 ) {
+    comprobarVideoCuestionario(datos.tipo, archivoVideo);
+
     const video = tieneArchivoVideoValido(archivoVideo)
         ? await guardarVideoNuevo(archivoVideo)
         : null;
@@ -154,6 +180,7 @@ export async function modificarLeccion(
                 );
 
                 comprobarLeccion(leccion, cursoId);
+                comprobarVideoCuestionario(leccion.tipo, archivoVideo);
 
                 rutaOriginal = leccion.videoPath || null;
 
@@ -165,6 +192,18 @@ export async function modificarLeccion(
 
                 if (datos.contenido !== undefined) {
                     cambios.contenido = datos.contenido;
+                }
+
+                if (
+                    leccion.tipo === 'cuestionario' &&
+                    datos.notaMinima !== undefined
+                ) {
+                    comprobarNotaMinimaCuestionario(
+                        leccion.tipo,
+                        datos.notaMinima
+                    );
+
+                    cambios.notaMinima = datos.notaMinima;
                 }
 
                 if (video || datos.videoPath === null) {
@@ -218,6 +257,14 @@ export async function borrarLeccion(cursoId, leccionId) {
                 );
 
                 comprobarLeccion(leccion, cursoId);
+
+                if (leccion.tipo === 'cuestionario') {
+                    throw new AppError(
+                        409,
+                        'INVALID_LESSON_TYPE',
+                        'Esta operacion es solo para lecciones de contenido'
+                    );
+                }
 
                 const lecciones = await listarLeccionesBD(
                     cursoId,

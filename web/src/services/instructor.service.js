@@ -77,20 +77,38 @@ export async function obtenerLeccionInstructor(cursoId, leccionId) {
   return data.leccion
 }
 
+function agregarSiDefinido(formData, clave, valor) {
+  if (valor !== undefined && valor !== null && valor !== '') {
+    formData.append(clave, valor)
+  }
+}
+
 export function crearLeccion(cursoId, datos, archivoVideo) {
   if (archivoVideo) {
     const formData = new FormData()
     formData.append('titulo', datos.titulo)
     formData.append('contenido', datos.contenido)
+    agregarSiDefinido(formData, 'tipo', datos.tipo)
+    agregarSiDefinido(formData, 'notaMinima', datos.notaMinima)
     formData.append('video', archivoVideo)
 
     return api.post(`/cursos/${cursoId}/lecciones`, formData)
   }
 
-  return api.post(`/cursos/${cursoId}/lecciones`, {
+  const cuerpo = {
     titulo: datos.titulo,
     contenido: datos.contenido
-  })
+  }
+
+  if (datos.tipo !== undefined) {
+    cuerpo.tipo = datos.tipo
+  }
+
+  if (datos.notaMinima !== undefined) {
+    cuerpo.notaMinima = datos.notaMinima
+  }
+
+  return api.post(`/cursos/${cursoId}/lecciones`, cuerpo)
 }
 
 export function editarLeccion(leccionId, datos, { archivoVideo, quitarVideo } = {}) {
@@ -98,6 +116,7 @@ export function editarLeccion(leccionId, datos, { archivoVideo, quitarVideo } = 
     const formData = new FormData()
     formData.append('titulo', datos.titulo)
     formData.append('contenido', datos.contenido)
+    agregarSiDefinido(formData, 'notaMinima', datos.notaMinima)
     formData.append('video', archivoVideo)
 
     return api.put(`/lecciones/${leccionId}`, formData)
@@ -108,11 +127,38 @@ export function editarLeccion(leccionId, datos, { archivoVideo, quitarVideo } = 
     contenido: datos.contenido
   }
 
+  if (datos.notaMinima !== undefined) {
+    cuerpo.notaMinima = datos.notaMinima
+  }
+
   if (quitarVideo) {
     cuerpo.videoPath = null
   }
 
   return api.put(`/lecciones/${leccionId}`, cuerpo)
+}
+
+export function listarPreguntasCuestionario(leccionId) {
+  return api.get(`/cuestionarios/lecciones/${leccionId}/preguntas`)
+}
+
+export function crearPreguntaCuestionario(leccionId, datos) {
+  return api.post(`/cuestionarios/lecciones/${leccionId}/preguntas`, datos)
+}
+
+export function editarPreguntaCuestionario(preguntaId, datos) {
+  return api.put(`/cuestionarios/preguntas/${preguntaId}`, datos)
+}
+
+export function eliminarPreguntaCuestionario(preguntaId) {
+  return api.delete(`/cuestionarios/preguntas/${preguntaId}`)
+}
+
+export function reordenarPreguntasCuestionario(leccionId, preguntaIds) {
+  return api.patch(
+    `/cuestionarios/lecciones/${leccionId}/preguntas/orden`,
+    { preguntaIds }
+  )
 }
 
 export function eliminarLeccion(leccionId) {

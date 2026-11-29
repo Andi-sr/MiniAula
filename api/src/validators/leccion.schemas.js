@@ -11,15 +11,39 @@ const videoPathSchema = z.preprocess(
     z.null().optional()
 );
 
+const notaMinimaSchema = z.preprocess(
+    valor => {
+        if (valor === '' || valor === null || valor === 'null') {
+            return null;
+        }
+
+        return typeof valor === 'string' ? Number(valor) : valor;
+    },
+    z.number()
+        .int()
+        .min(0, 'La nota mínima no puede ser negativa')
+        .max(100, 'La nota mínima no puede superar 100')
+        .nullable()
+);
+
 export const crearLeccionSchema = z.strictObject({
     ...camposTextoLeccion,
-    tipo: z.literal('contenido').default('contenido'),
+    tipo: z.enum(['contenido', 'cuestionario']).default('contenido'),
+    notaMinima: notaMinimaSchema.optional(),
     videoPath: videoPathSchema
-});
+}).refine(
+    datos => datos.tipo !== 'cuestionario' ||
+        (datos.notaMinima !== undefined && datos.notaMinima !== null),
+    {
+        message: 'La nota mínima es obligatoria para cuestionarios',
+        path: ['notaMinima']
+    }
+);
 
 export const editarLeccionSchema = z
     .strictObject({
         ...camposTextoLeccion,
+        notaMinima: notaMinimaSchema,
         videoPath: videoPathSchema
     })
     .partial()
