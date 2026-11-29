@@ -16,9 +16,8 @@ import {
   cambiarEstadoCurso,
   eliminarCurso
 } from '../../services/instructor.service'
-import { interpretarError, esSesionExpirada } from '../../services/errores'
+import { interpretarError } from '../../services/errores'
 import ErrorMessage from '../../components/ErrorMessage'
-import { useAuth } from '../../context/AuthContext'
 import ModalConfirmacion from '../../components/ModalConfirmacion'
 import './Instructor.css'
 import './MisCursosInstructor.css'
@@ -37,7 +36,6 @@ const MENSAJES_FILTRO_VACIO = {
 }
 
 function MisCursosInstructor() {
-  const { cerrarSesion } = useAuth()
   const location = useLocation()
 
   const [cursos, setCursos] = useState([])
@@ -81,18 +79,13 @@ function MisCursosInstructor() {
       setConteoLecciones(conteos)
       setConteoError(falloConteo)
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       setCursos([])
       setConteoLecciones({})
       setErrorInfo(interpretarError(err, 'carga'))
     } finally {
       setCargando(false)
     }
-  }, [cerrarSesion])
+  }, [])
 
   useEffect(() => {
     Promise.resolve().then(() => cargarCursos())
@@ -136,11 +129,6 @@ function MisCursosInstructor() {
 
       await cargarCursos()
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       setAccion(null)
       setErrorInfo(interpretarError(err, 'accion'))
     } finally {
@@ -212,8 +200,8 @@ function MisCursosInstructor() {
   )
 
   return (
-    <section className="catalogo-page">
-      <div className="instructor-encabezado">
+    <section className="catalogo-page container-fluid">
+      <div className="instructor-encabezado d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div className="page-heading">
           <h1>Mis cursos</h1>
           <p>Consulta y administra los cursos que has creado.</p>
@@ -256,7 +244,7 @@ function MisCursosInstructor() {
 
         <div className="instructor-filtro">
           <div
-            className="filtro-estados"
+            className="filtro-estados d-flex flex-wrap gap-2"
             role="group"
             aria-label="Filtrar cursos por estado"
           >

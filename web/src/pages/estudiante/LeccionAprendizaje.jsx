@@ -13,14 +13,15 @@ import {
   PlayCircle
 } from 'lucide-react'
 
-import api from '../../services/api'
+import { obtenerLeccionCurso } from '../../services/curso.service'
+import { obtenerCursoInscrito } from '../../services/inscripcion.service'
 import {
-  esSesionExpirada,
-  interpretarError
-} from '../../services/errores'
+  completarLeccion,
+  obtenerProgresoLecciones
+} from '../../services/progreso.service'
+import { interpretarError } from '../../services/errores'
 import ErrorMessage from '../../components/ErrorMessage'
 import VideoPlayer from '../../components/VideoPlayer'
-import { useAuth } from '../../context/AuthContext'
 import './LeccionAprendizaje.css'
 
 const ESTADOS_LECCION = {
@@ -74,7 +75,6 @@ function construirTemario(progreso) {
 
 function LeccionAprendizaje() {
   const { id, leccionId } = useParams()
-  const { cerrarSesion } = useAuth()
 
   const [datos, setDatos] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -95,17 +95,15 @@ function LeccionAprendizaje() {
         setErrorInfo(null)
         setMensaje('')
 
-        const respuestaLeccion = await api.get(
-          `/cursos/${id}/lecciones/${leccionId}`
-        )
+        const respuestaLeccion = await obtenerLeccionCurso(id, leccionId)
 
         let temario = []
         let cursoInscrito = null
 
         try {
           const [respuestaTemario, respuestaProgreso] = await Promise.all([
-            api.get(`/inscripciones/cursos/${id}`),
-            api.get(`/cursos/${id}/progreso/lecciones`)
+            obtenerCursoInscrito(id),
+            obtenerProgresoLecciones(id)
           ])
 
           const tipos = new Map()
@@ -126,8 +124,8 @@ function LeccionAprendizaje() {
             tipo: tipos.get(leccion.id) || leccion.tipo
           }))
           cursoInscrito = respuestaTemario.data.curso || null
-        } catch (err) {
-          if (esSesionExpirada(err)) throw err
+        } catch {
+          temario = []
         }
 
         if (activo) {
@@ -138,11 +136,6 @@ function LeccionAprendizaje() {
           })
         }
       } catch (err) {
-        if (esSesionExpirada(err)) {
-          cerrarSesion()
-          return
-        }
-
         if (activo) {
           setErrorInfo({
             ...interpretarError(err, 'carga'),
@@ -161,7 +154,7 @@ function LeccionAprendizaje() {
     return () => {
       activo = false
     }
-  }, [cerrarSesion, id, intento, leccionId])
+  }, [id, intento, leccionId])
 
   const marcarCompletada = async () => {
     const completada = datos?.progreso?.completadas?.some(
@@ -177,18 +170,14 @@ function LeccionAprendizaje() {
       setErrorInfo(null)
       setMensaje('')
 
-      const respuesta = await api.post(
-        `/cursos/${id}/lecciones/${leccionId}/completar`
-      )
+      const respuesta = await completarLeccion(id, leccionId)
 
       let actualizacion = null
 
       try {
-        actualizacion = await api.get(`/inscripciones/cursos/${id}`)
-      } catch (err) {
-        if (esSesionExpirada(err)) {
-          cerrarSesion()
-        }
+        actualizacion = await obtenerCursoInscrito(id)
+      } catch {
+        actualizacion = null
       }
 
       setDatos((actual) => (
@@ -205,11 +194,6 @@ function LeccionAprendizaje() {
         respuesta.data.mensaje || '¡Lección completada correctamente!'
       )
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       setErrorInfo({
         ...interpretarError(err, 'accion'),
         origen: 'accion'

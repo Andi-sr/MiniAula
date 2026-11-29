@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 
-import api from '../services/api'
+import { configurarManejadorSesionExpirada } from '../services/api'
+import {
+  consultarSesion,
+  iniciarSesionUsuario,
+  registrarUsuario
+} from '../services/auth.service'
 import { esSesionExpirada } from '../services/errores'
 import { actualizarMiPerfil } from '../services/usuario.service'
 import { AuthContext } from './auth-context'
@@ -11,6 +17,44 @@ export function AuthProvider({ children }) {
     () => Boolean(localStorage.getItem('token'))
   )
   const sesionSolicitada = useRef(false)
+  const sesionExpiradaRef = useRef(false)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const ubicacionRef = useRef(location)
+
+  useEffect(() => {
+    ubicacionRef.current = location
+  }, [location])
+
+  const limpiarDatosSesion = useCallback(() => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('usuario')
+    setUsuario(null)
+    setCargando(false)
+  }, [])
+
+  useEffect(() => {
+    configurarManejadorSesionExpirada(() => {
+      if (sesionExpiradaRef.current) return
+
+      sesionExpiradaRef.current = true
+      limpiarDatosSesion()
+
+      const { pathname, search } = ubicacionRef.current
+
+      if (pathname !== '/login' && pathname !== '/registro') {
+        navigate('/login', {
+          replace: true,
+          state: {
+            sesionExpirada: true,
+            desde: `${pathname}${search}`
+          }
+        })
+      }
+    })
+
+    return () => configurarManejadorSesionExpirada(null)
+  }, [limpiarDatosSesion, navigate])
 
   useEffect(() => {
     const token = localStorage.getItem('token')
@@ -20,34 +64,38 @@ export function AuthProvider({ children }) {
 
     sesionSolicitada.current = true
 
-    api.get('/auth/sesion')
+    consultarSesion()
       .then(({ data }) => {
         setUsuario(data.usuario)
         localStorage.setItem('usuario', JSON.stringify(data.usuario))
       })
       .catch((error) => {
-        if (!esSesionExpirada(error)) return
-
-        localStorage.removeItem('token')
-        localStorage.removeItem('usuario')
-        setUsuario(null)
+        if (esSesionExpirada(error) && !sesionExpiradaRef.current) {
+          limpiarDatosSesion()
+        }
       })
       .finally(() => setCargando(false))
-  }, [])
+  }, [limpiarDatosSesion])
 
   const registrar = useCallback(async (datos) => {
-    const { data } = await api.post('/auth/register', datos)
+    const { data } = await registrarUsuario(datos)
+
+    sesionExpiradaRef.current = false
     localStorage.setItem('token', data.token)
     localStorage.setItem('usuario', JSON.stringify(data.usuario))
     setUsuario(data.usuario)
+
     return data
   }, [])
 
   const iniciarSesion = useCallback(async (datos) => {
-    const { data } = await api.post('/auth/login', datos)
+    const { data } = await iniciarSesionUsuario(datos)
+
+    sesionExpiradaRef.current = false
     localStorage.setItem('token', data.token)
     localStorage.setItem('usuario', JSON.stringify(data.usuario))
     setUsuario(data.usuario)
+
     return data
   }, [])
 
@@ -59,10 +107,9 @@ export function AuthProvider({ children }) {
   }, [])
 
   const cerrarSesion = useCallback(() => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('usuario')
-    setUsuario(null)
-  }, [])
+    sesionExpiradaRef.current = false
+    limpiarDatosSesion()
+  }, [limpiarDatosSesion])
 
   return (
     <AuthContext.Provider value={{

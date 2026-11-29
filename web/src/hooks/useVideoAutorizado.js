@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { useAuth } from '../context/AuthContext'
 import { esSesionExpirada, interpretarError } from '../services/errores'
 import {
   codigoVideoSeguro,
@@ -85,7 +84,6 @@ function interpretarErrorVideo(error) {
 }
 
 export function useVideoAutorizado(videoPath) {
-  const { cerrarSesion } = useAuth()
   const [intento, setIntento] = useState(0)
   const [estado, setEstado] = useState({
     clave: '',
@@ -120,10 +118,6 @@ export function useVideoAutorizado(videoPath) {
         const errorInfo = interpretarErrorVideo(error)
 
         setEstado({ clave, ...ESTADO_SIN_VIDEO, error: errorInfo })
-
-        if (errorInfo.sesionExpirada) {
-          cerrarSesion()
-        }
       })
 
     return () => {
@@ -133,7 +127,7 @@ export function useVideoAutorizado(videoPath) {
         liberarVideoAutorizado(videoPath)
       }
     }
-  }, [cerrarSesion, clave, videoPath])
+  }, [clave, videoPath])
 
   const reintentar = useCallback(() => {
     setIntento((valor) => valor + 1)

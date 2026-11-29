@@ -4,7 +4,7 @@ function Panel({ children }) {
   return (
     <div className="app-container">
       <Sidebar />
-      <main className="main-content">{children}</main>
+      <main className="main-content container-fluid">{children}</main>
     </div>
   )
 }

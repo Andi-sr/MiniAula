@@ -1,7 +1,8 @@
 import {
     buscarPorId,
     buscarPorEmail,
-    actualizarUsuarioPorId
+    actualizarUsuarioPorId,
+    listarInstructores
 } from '../repositories/usuario.repository.js';
 
 import { AppError } from '../utils/app-error.js';
@@ -49,5 +50,24 @@ export async function actualizarMiPerfil(usuarioId, datos) {
         mensaje: 'Perfil actualizado correctamente',
         usuario: usuarioActualizado
     };
+}
+
+export async function listarProfesores() {
+    const instructores = await listarInstructores();
+
+    return instructores.map((instructor) => {
+        const datos = instructor.toJSON();
+
+        return {
+            id: datos.id,
+            nombre: datos.nombre,
+            cursos: (datos.cursosCreados || []).map((curso) => ({
+                id: curso.id,
+                titulo: curso.titulo,
+                categoria: curso.categoria,
+                descripcion: curso.descripcion || ''
+            }))
+        };
+    });
 }
 

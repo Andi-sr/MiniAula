@@ -7,16 +7,14 @@ import {
   obtenerLeccionInstructor,
   editarLeccion
 } from '../../services/instructor.service'
-import { interpretarError, esSesionExpirada } from '../../services/errores'
+import { interpretarError } from '../../services/errores'
 import ErrorMessage from '../../components/ErrorMessage'
-import { useAuth } from '../../context/AuthContext'
 import FormularioLeccion from './FormularioLeccion'
 import './Instructor.css'
 
 function EditarLeccion() {
   const { id, leccionId } = useParams()
   const navigate = useNavigate()
-  const { cerrarSesion } = useAuth()
 
   const [datos, setDatos] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -43,16 +41,11 @@ function EditarLeccion() {
 
       setDatos({ curso, leccion })
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       setErrorInfo(interpretarError(err, 'carga'))
     } finally {
       setCargando(false)
     }
-  }, [cerrarSesion, id, leccionId])
+  }, [id, leccionId])
 
   useEffect(() => {
     Promise.resolve().then(() => cargarDatos())
@@ -76,11 +69,6 @@ function EditarLeccion() {
         }
       })
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       setErrorInfo(interpretarError(err, 'leccion'))
     } finally {
       setGuardando(false)

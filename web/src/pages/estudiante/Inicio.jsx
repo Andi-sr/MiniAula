@@ -11,12 +11,12 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '../../context/AuthContext'
-import api from '../../services/api'
-import { interpretarError, esSesionExpirada } from '../../services/errores'
+import { listarMisCursos } from '../../services/inscripcion.service'
+import { interpretarError } from '../../services/errores'
 import ErrorMessage from '../../components/ErrorMessage'
 
 function Inicio() {
-  const { usuario, cerrarSesion } = useAuth()
+  const { usuario } = useAuth()
 
   const [cursos, setCursos] = useState([])
   const [cargando, setCargando] = useState(true)
@@ -29,15 +29,10 @@ function Inicio() {
         setCargando(true)
         setErrorInfo(null)
 
-        const respuesta = await api.get('/inscripciones/mis-cursos')
+        const respuesta = await listarMisCursos()
 
         setCursos(respuesta.data.cursos || [])
       } catch (err) {
-        if (esSesionExpirada(err)) {
-          cerrarSesion()
-          return
-        }
-
         setErrorInfo(interpretarError(err, 'carga'))
       } finally {
         setCargando(false)
@@ -45,7 +40,7 @@ function Inicio() {
     }
 
     cargarResumen()
-  }, [cerrarSesion, intento])
+  }, [intento])
 
   const reintentar = () => {
     setCargando(true)
@@ -65,13 +60,13 @@ function Inicio() {
 
   return (
     <>
-      <header className="topbar">
+      <header className="topbar d-flex align-items-center justify-content-between gap-3">
         <div>
           <h1>¡Hola, {usuario?.nombre || 'bienvenido'}!</h1>
           <p>¿Qué aprenderemos hoy?</p>
         </div>
 
-        <div className="topbar-actions">
+        <div className="topbar-actions d-flex align-items-center gap-2">
           <NavLink to="/catalogo" className="icon-button" aria-label="Buscar">
             <Search size={20} />
           </NavLink>
@@ -82,7 +77,7 @@ function Inicio() {
         </div>
       </header>
 
-      <section className="welcome-card">
+      <section className="welcome-card d-flex flex-wrap align-items-center justify-content-between gap-4">
         <div className="welcome-content">
           <span className="welcome-tag">BIENVENIDO A MINIAULA</span>
 
@@ -104,8 +99,8 @@ function Inicio() {
         </div>
       </section>
 
-      <section className="inicio-resumen">
-        <article className="inicio-resumen-card">
+      <section className="inicio-resumen row g-4">
+        <article className="inicio-resumen-card d-flex align-items-center gap-3">
           <div className="inicio-resumen-icono">
             <BookOpen size={25} />
           </div>
@@ -115,7 +110,7 @@ function Inicio() {
           </div>
         </article>
 
-        <article className="inicio-resumen-card">
+        <article className="inicio-resumen-card d-flex align-items-center gap-3">
           <div className="inicio-resumen-icono">
             <CheckCircle size={25} />
           </div>
@@ -126,8 +121,8 @@ function Inicio() {
         </article>
       </section>
 
-      <section className="content-section inicio-cursos-section">
-        <div className="section-heading">
+      <section className="content-section inicio-cursos-section container-fluid">
+        <div className="section-heading d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div>
             <h2>Continúa aprendiendo</h2>
             <p>Retoma tus cursos y sigue avanzando.</p>
@@ -171,7 +166,7 @@ function Inicio() {
             </NavLink>
           </div>
         ) : (
-          <div className="inicio-cursos-grid">
+          <div className="inicio-cursos-grid row g-4">
             {cursosRecientes.map((inscripcion) => {
               const curso = inscripcion.curso
               const progreso = inscripcion.progreso

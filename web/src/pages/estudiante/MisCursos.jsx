@@ -6,10 +6,9 @@ import {
   GraduationCap
 } from 'lucide-react'
 
-import api from '../../services/api'
-import { esSesionExpirada, interpretarError } from '../../services/errores'
+import { listarMisCursos } from '../../services/inscripcion.service'
+import { interpretarError } from '../../services/errores'
 import ErrorMessage from '../../components/ErrorMessage'
-import { useAuth } from '../../context/AuthContext'
 import './MisCursos.css'
 
 function obtenerTextoAccion(porcentaje) {
@@ -19,13 +18,12 @@ function obtenerTextoAccion(porcentaje) {
 }
 
 function MisCursos() {
-  const { cerrarSesion } = useAuth()
   const [cursos, setCursos] = useState([])
   const [cargando, setCargando] = useState(true)
   const [errorInfo, setErrorInfo] = useState(null)
 
   const pedirMisCursos = useCallback(
-    () => api.get('/inscripciones/mis-cursos'),
+    () => listarMisCursos(),
     []
   )
 
@@ -35,13 +33,8 @@ function MisCursos() {
   }, [])
 
   const aplicarError = useCallback((err) => {
-    if (esSesionExpirada(err)) {
-      cerrarSesion()
-      return
-    }
-
     setErrorInfo(interpretarError(err, 'carga'))
-  }, [cerrarSesion])
+  }, [])
 
   const finalizarCarga = useCallback(() => setCargando(false), [])
 

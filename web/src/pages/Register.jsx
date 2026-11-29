@@ -43,8 +43,8 @@ function Register() {
   }
 
   return (
-    <main className="auth-page">
-      <section className="auth-card">
+    <main className="auth-page container-fluid">
+      <section className="auth-card w-100">
         <Link to="/" className="auth-brand">
           <GraduationCap size={30} />
           <span>MiniAula</span>
@@ -52,26 +52,26 @@ function Register() {
         <div className="auth-heading">
           <h1>Crea tu cuenta</h1>
         </div>
-        <form onSubmit={handleSubmit} className="auth-form">
+        <form onSubmit={handleSubmit} className="auth-form w-100">
           <ErrorMessage {...errorInfo} variante="auth" />
 
-          <label htmlFor="nombre">Nombre completo</label>
+          <label className="form-label" htmlFor="nombre">Nombre completo</label>
           <div className="auth-input">
             <UserRound size={19} />
-            <input id="nombre" name="nombre" type="text" placeholder="Tu nombre" value={formulario.nombre} onChange={handleChange} minLength={2} maxLength={100} required />
+            <input id="nombre" name="nombre" type="text" className="form-control" placeholder="Tu nombre" value={formulario.nombre} onChange={handleChange} minLength={2} maxLength={100} required />
           </div>
-          <label htmlFor="email">Correo electrónico</label>
+          <label className="form-label" htmlFor="email">Correo electrónico</label>
           <div className="auth-input">
             <Mail size={19} />
-            <input id="email" name="email" type="email" placeholder="nombre@correo.com" value={formulario.email} onChange={handleChange} required />
+            <input id="email" name="email" type="email" className="form-control" placeholder="nombre@correo.com" value={formulario.email} onChange={handleChange} required />
           </div>
-          <label htmlFor="password">Contraseña</label>
+          <label className="form-label" htmlFor="password">Contraseña</label>
           <div className="auth-input">
             <Lock size={19} />
-            <input id="password" name="password" type="password" placeholder="Mínimo 8 caracteres" value={formulario.password} onChange={handleChange} minLength={8} required />
+            <input id="password" name="password" type="password" className="form-control" placeholder="Mínimo 8 caracteres" value={formulario.password} onChange={handleChange} minLength={8} required />
           </div>
-          <label htmlFor="rol">Tipo de cuenta</label>
-          <select id="rol" name="rol" className="auth-select" value={formulario.rol} onChange={handleChange}>
+          <label className="form-label" htmlFor="rol">Tipo de cuenta</label>
+          <select id="rol" name="rol" className="auth-select form-select" value={formulario.rol} onChange={handleChange}>
             <option value="estudiante">Estudiante</option>
             <option value="instructor">Profesor</option>
           </select>

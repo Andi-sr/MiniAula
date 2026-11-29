@@ -21,9 +21,8 @@ import {
   reordenarLecciones,
   eliminarLeccion
 } from '../../services/instructor.service'
-import { interpretarError, esSesionExpirada } from '../../services/errores'
+import { interpretarError } from '../../services/errores'
 import ErrorMessage from '../../components/ErrorMessage'
-import { useAuth } from '../../context/AuthContext'
 import ModalConfirmacion from '../../components/ModalConfirmacion'
 import VideoPreview from '../../components/VideoPreview'
 import GestionCuestionario from '../../components/GestionCuestionario'
@@ -33,7 +32,6 @@ import './LeccionesInstructor.css'
 function LeccionesInstructor() {
   const { id } = useParams()
   const location = useLocation()
-  const { cerrarSesion } = useAuth()
 
   const [datos, setDatos] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -66,16 +64,11 @@ function LeccionesInstructor() {
 
       setDatos({ curso, lecciones })
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       setErrorInfo(interpretarError(err, 'carga'))
     } finally {
       if (!silencioso) setCargando(false)
     }
-  }, [cerrarSesion, id])
+  }, [id])
 
   useEffect(() => {
     Promise.resolve().then(() => cargarLecciones())
@@ -145,11 +138,6 @@ function LeccionesInstructor() {
 
       setAccion(null)
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       if (tipo === 'mover' && accion.ordenAnterior) {
         setDatos((actual) => ({ ...actual, lecciones: accion.ordenAnterior }))
       }

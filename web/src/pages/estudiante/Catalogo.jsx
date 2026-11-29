@@ -36,9 +36,9 @@ function Catalogo() {
   }
 
   return (
-    <section className="catalogo-page">
+    <section className="catalogo-page container-fluid">
 
-      <div className="catalogo-encabezado">
+      <div className="catalogo-encabezado d-flex align-items-center">
         <div>
           <span className="catalogo-etiqueta">
             <GraduationCap size={16} />
@@ -53,13 +53,14 @@ function Catalogo() {
         </div>
       </div>
 
-      <form className="catalogo-filtros" onSubmit={manejarBusqueda}>
+      <form className="catalogo-filtros d-flex flex-wrap align-items-center gap-3 w-100" onSubmit={manejarBusqueda}>
 
         <div className="catalogo-campo busqueda-campo">
           <Search size={19} />
 
           <input
             type="text"
+            className="form-control w-100"
             placeholder="Buscar un curso..."
             value={busqueda}
             onChange={(e) => {
@@ -74,6 +75,7 @@ function Catalogo() {
 
           <input
             type="text"
+            className="form-control w-100"
             placeholder="Filtrar por categoría..."
             value={categoria}
             onChange={(e) => {

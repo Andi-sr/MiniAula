@@ -8,3 +8,8 @@ export async function obtenerMiPerfil() {
 export function actualizarMiPerfil(datos) {
   return api.put('/users/me', datos)
 }
+
+export async function listarProfesores() {
+  const { data } = await api.get('/users/instructores')
+  return data.profesores || []
+}

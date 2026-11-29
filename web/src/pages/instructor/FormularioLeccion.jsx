@@ -159,12 +159,12 @@ function FormularioLeccion({
   }
 
   return (
-    <form className="auth-form" onSubmit={manejarEnvio}>
+    <form className="auth-form w-100" onSubmit={manejarEnvio}>
       <ErrorMessage {...errorInfo} />
 
-      <label>Tipo de lección</label>
+      <label className="form-label">Tipo de lección</label>
       <div className="instructor-checkbox">
-        <label htmlFor="tipo-contenido">
+        <label className="form-label" htmlFor="tipo-contenido">
           <input
             id="tipo-contenido"
             type="radio"
@@ -177,7 +177,7 @@ function FormularioLeccion({
           Contenido
         </label>
 
-        <label htmlFor="tipo-cuestionario">
+        <label className="form-label" htmlFor="tipo-cuestionario">
           <input
             id="tipo-cuestionario"
             type="radio"
@@ -196,11 +196,12 @@ function FormularioLeccion({
         </span>
       )}
 
-      <label htmlFor="leccion-titulo">Título</label>
+      <label className="form-label" htmlFor="leccion-titulo">Título</label>
       <div className="auth-input">
         <BookOpen size={19} />
         <input
           id="leccion-titulo"
+          className="form-control"
           name="titulo"
           type="text"
           minLength={3}
@@ -213,13 +214,13 @@ function FormularioLeccion({
       </div>
       {errores.titulo && <p className="auth-error">{errores.titulo}</p>}
 
-      <label htmlFor="leccion-contenido">
+      <label className="form-label" htmlFor="leccion-contenido">
         {esCuestionario ? 'Instrucciones' : 'Contenido'}
       </label>
       <textarea
         id="leccion-contenido"
         name="contenido"
-        className="auth-textarea"
+        className="auth-textarea form-control"
         required
         placeholder={esCuestionario
           ? 'Indicaciones para responder el cuestionario'
@@ -235,11 +236,12 @@ function FormularioLeccion({
 
       {esCuestionario && (
         <>
-          <label htmlFor="leccion-nota-minima">Nota mínima de aprobación</label>
+          <label className="form-label" htmlFor="leccion-nota-minima">Nota mínima de aprobación</label>
           <div className="auth-input">
             <ClipboardList size={19} />
             <input
               id="leccion-nota-minima"
+              className="form-control"
               name="notaMinima"
               type="number"
               min="0"
@@ -291,12 +293,13 @@ function FormularioLeccion({
 
       {!esCuestionario && (
         <>
-          <label htmlFor="leccion-video">Video (opcional)</label>
+          <label className="form-label" htmlFor="leccion-video">Video (opcional)</label>
           <div className="auth-input instructor-archivo">
             <Video size={19} />
             <input
               ref={inputVideoRef}
               id="leccion-video"
+              className="form-control"
               name="video"
               type="file"
               accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime"
@@ -328,7 +331,7 @@ function FormularioLeccion({
         </>
       )}
 
-      <div className="instructor-form-acciones">
+      <div className="instructor-form-acciones d-flex flex-wrap align-items-center gap-3">
         <button
           type="submit"
           className="auth-submit"

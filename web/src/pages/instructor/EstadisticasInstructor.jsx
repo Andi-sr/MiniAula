@@ -11,9 +11,8 @@ import {
 
 import { listarTodosCursosInstructor } from '../../services/instructor.service'
 import { obtenerEstadisticasInstructor } from '../../services/estadisticas.service'
-import { esSesionExpirada, interpretarError } from '../../services/errores'
+import { interpretarError } from '../../services/errores'
 import ErrorMessage from '../../components/ErrorMessage'
-import { useAuth } from '../../context/AuthContext'
 import './EstadisticasInstructor.css'
 
 const TARJETAS_RESUMEN = [
@@ -82,8 +81,6 @@ function BarraLeccion({ leccion, maximo, destacada }) {
 }
 
 function EstadisticasInstructor() {
-  const { cerrarSesion } = useAuth()
-
   const [cursos, setCursos] = useState([])
   const [cursoSeleccionado, setCursoSeleccionado] = useState('')
   const [cargandoCursos, setCargandoCursos] = useState(true)
@@ -103,17 +100,12 @@ function EstadisticasInstructor() {
       const respuesta = await listarTodosCursosInstructor()
       setCursos(respuesta.cursos)
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       setCursos([])
       setErrorCursos(interpretarError(err, 'carga'))
     } finally {
       setCargandoCursos(false)
     }
-  }, [cerrarSesion])
+  }, [])
 
   useEffect(() => {
     Promise.resolve().then(() => cargarCursos())
@@ -156,11 +148,6 @@ function EstadisticasInstructor() {
       .catch((err) => {
         if (!activo || controlador.signal.aborted) return
 
-        if (esSesionExpirada(err)) {
-          cerrarSesion()
-          return
-        }
-
         setEstadisticas(null)
         setErrorEstadisticas(interpretarError(err, 'carga'))
       })
@@ -176,7 +163,7 @@ function EstadisticasInstructor() {
         controladorRef.current = null
       }
     }
-  }, [cursoActivoId, cerrarSesion, intentoEstadisticas])
+  }, [cursoActivoId, intentoEstadisticas])
 
   const lecciones = estadisticas?.lecciones || []
   const maximoLecciones = lecciones.reduce(
@@ -191,8 +178,8 @@ function EstadisticasInstructor() {
   }, [])
 
   return (
-    <section className="catalogo-page estadisticas-page">
-      <div className="instructor-encabezado">
+    <section className="catalogo-page estadisticas-page container-fluid">
+      <div className="instructor-encabezado d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div className="page-heading">
           <h1>Estadísticas de mis cursos</h1>
           <p>
@@ -220,10 +207,11 @@ function EstadisticasInstructor() {
         </div>
       ) : (
         <>
-          <div className="estadisticas-selector">
-            <label htmlFor="curso-estadisticas">Curso</label>
+          <div className="estadisticas-selector d-flex flex-wrap align-items-center gap-2">
+            <label className="form-label mb-0" htmlFor="curso-estadisticas">Curso</label>
             <select
               id="curso-estadisticas"
+              className="form-select"
               value={cursoActivoId}
               onChange={(evento) => setCursoSeleccionado(evento.target.value)}
             >

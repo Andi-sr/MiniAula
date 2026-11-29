@@ -10,10 +10,10 @@ import {
   AlertCircle
 } from 'lucide-react'
 
-import api from '../../services/api'
-import { interpretarError, esSesionExpirada } from '../../services/errores'
+import { obtenerCursoInscrito } from '../../services/inscripcion.service'
+import { obtenerProgresoLecciones } from '../../services/progreso.service'
+import { interpretarError } from '../../services/errores'
 import ErrorMessage from '../../components/ErrorMessage'
-import { useAuth } from '../../context/AuthContext'
 import './CursoInscrito.css'
 
 const ESTADOS_PROGRESO = {
@@ -35,7 +35,6 @@ function rutaLeccion(cursoId, leccion) {
 
 function CursoInscrito() {
   const { id } = useParams()
-  const { cerrarSesion } = useAuth()
 
   const [datos, setDatos] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -48,16 +47,14 @@ function CursoInscrito() {
         setCargando(true)
         setErrorInfo(null)
 
-        const respuesta = await api.get(`/inscripciones/cursos/${id}`)
+        const respuesta = await obtenerCursoInscrito(id)
         let datosProgreso = {}
 
         try {
-          const respuestaProgreso = await api.get(
-            `/cursos/${id}/progreso/lecciones`
-          )
+          const respuestaProgreso = await obtenerProgresoLecciones(id)
           datosProgreso = respuestaProgreso.data
-        } catch (err) {
-          if (esSesionExpirada(err)) throw err
+        } catch {
+          datosProgreso = {}
         }
 
         const tipos = new Map()
@@ -80,11 +77,6 @@ function CursoInscrito() {
 
         setDatos({ ...respuesta.data, temario })
       } catch (err) {
-        if (esSesionExpirada(err)) {
-          cerrarSesion()
-          return
-        }
-
         setErrorInfo(interpretarError(err, 'carga'))
       } finally {
         setCargando(false)
@@ -92,7 +84,7 @@ function CursoInscrito() {
     }
 
     cargarCurso()
-  }, [cerrarSesion, id, intento])
+  }, [id, intento])
 
   const reintentar = () => {
     setCargando(true)

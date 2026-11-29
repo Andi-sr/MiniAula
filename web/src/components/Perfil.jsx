@@ -8,13 +8,13 @@ import {
 
 import { useAuth } from '../context/AuthContext'
 import { obtenerMiPerfil } from '../services/usuario.service'
-import { interpretarError, esSesionExpirada } from '../services/errores'
+import { interpretarError } from '../services/errores'
 import ErrorMessage from './ErrorMessage'
 import '../pages/Auth.css'
 import './Perfil.css'
 
 function Perfil() {
-  const { usuario, actualizarPerfil, cerrarSesion } = useAuth()
+  const { usuario, actualizarPerfil } = useAuth()
 
   const [perfil, setPerfil] = useState(usuario)
   const [editando, setEditando] = useState(false)
@@ -47,11 +47,6 @@ function Perfil() {
       } catch (err) {
         if (!activo) return
 
-        if (esSesionExpirada(err)) {
-          cerrarSesion()
-          return
-        }
-
         setErrorInfo(interpretarError(err, 'perfil'))
       } finally {
         if (activo) {
@@ -65,7 +60,7 @@ function Perfil() {
     return () => {
       activo = false
     }
-  }, [cerrarSesion, intento])
+  }, [intento])
 
   const abrirEdicion = () => {
     setFormulario({
@@ -124,11 +119,6 @@ function Perfil() {
       setMensaje(datos.mensaje || 'Perfil actualizado correctamente')
       setEditando(false)
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       setErrorInfo(interpretarError(err, 'perfil'))
     } finally {
       setGuardando(false)

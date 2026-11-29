@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ClipboardList } from 'lucide-react'
 
-import api from '../../services/api'
-import { esSesionExpirada, interpretarError } from '../../services/errores'
+import { obtenerLeccionCurso } from '../../services/curso.service'
+import { obtenerCursoInscrito } from '../../services/inscripcion.service'
+import { interpretarError } from '../../services/errores'
 import {
   MAX_INTENTOS,
   adaptarCuestionario,
@@ -14,12 +15,10 @@ import {
 import ErrorMessage from '../../components/ErrorMessage'
 import PreguntaCuestionario from '../../components/PreguntaCuestionario'
 import ResultadoCuestionario from '../../components/ResultadoCuestionario'
-import { useAuth } from '../../context/AuthContext'
 import './Cuestionario.css'
 
 function Cuestionario() {
   const { id, leccionId } = useParams()
-  const { cerrarSesion } = useAuth()
 
   const [info, setInfo] = useState(null)
   const [cuestionario, setCuestionario] = useState(null)
@@ -40,8 +39,8 @@ function Cuestionario() {
 
         const [respuestaInscripcion, respuestaLeccion, datosCuestionario] =
           await Promise.all([
-            api.get(`/inscripciones/cursos/${id}`),
-            api.get(`/cursos/${id}/lecciones/${leccionId}`),
+            obtenerCursoInscrito(id),
+            obtenerLeccionCurso(id, leccionId),
             obtenerCuestionario(leccionId)
           ])
 
@@ -61,11 +60,6 @@ function Cuestionario() {
           cursoTitulo: respuestaInscripcion.data.curso?.titulo
         }))
       } catch (err) {
-        if (esSesionExpirada(err)) {
-          cerrarSesion()
-          return
-        }
-
         if (activo) {
           setErrorInfo(interpretarError(err, 'carga'))
         }
@@ -81,7 +75,7 @@ function Cuestionario() {
     return () => {
       activo = false
     }
-  }, [cerrarSesion, id, leccionId])
+  }, [id, leccionId])
 
   const enviar = async () => {
     if (!cuestionario || resultado || enviandoRef.current) return
@@ -122,9 +116,7 @@ function Cuestionario() {
       const fallosActualizacion = []
 
       try {
-        const respuestaInscripcion = await api.get(
-          `/inscripciones/cursos/${id}`
-        )
+        const respuestaInscripcion = await obtenerCursoInscrito(id)
         const temario = respuestaInscripcion.data.temario || []
 
         setInfo((actual) => actual ? {
@@ -143,8 +135,9 @@ function Cuestionario() {
 
           if (siguiente) {
             try {
-              const respuestaSiguiente = await api.get(
-                `/cursos/${id}/lecciones/${siguiente.id}`
+              const respuestaSiguiente = await obtenerLeccionCurso(
+                id,
+                siguiente.id
               )
               adaptado.siguienteTipo =
                 respuestaSiguiente.data.leccion?.tipo || siguiente.tipo || null

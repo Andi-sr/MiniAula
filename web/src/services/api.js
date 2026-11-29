@@ -1,5 +1,15 @@
-
 import axios from 'axios'
+
+let manejadorSesionExpirada = null
+
+function esRutaPublica(url = '') {
+  const ruta = String(url).split('?')[0]
+  return ruta === '/auth/login' || ruta === '/auth/register'
+}
+
+export function configurarManejadorSesionExpirada(manejador) {
+  manejadorSesionExpirada = typeof manejador === 'function' ? manejador : null
+}
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
@@ -25,5 +35,21 @@ api.interceptors.request.use((config) => {
 
   return config
 })
+
+api.interceptors.response.use(
+  (respuesta) => respuesta,
+  (error) => {
+    const config = error.config || {}
+    const publica = config.skipSessionExpirada === true || esRutaPublica(config.url)
+    const autenticada = Boolean(localStorage.getItem('token'))
+    const sesionExpirada = error?.response?.status === 401
+
+    if (sesionExpirada && autenticada && !publica && manejadorSesionExpirada) {
+      manejadorSesionExpirada(error)
+    }
+
+    return Promise.reject(error)
+  }
+)
 
 export default api

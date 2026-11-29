@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import api from '../services/api'
+import { listarCursos } from '../services/curso.service'
 import { interpretarError } from '../services/errores'
 
 const useCursos = () => {
@@ -14,13 +14,11 @@ const useCursos = () => {
   const [cargando, setCargando] = useState(true)
   const [errorInfo, setErrorInfo] = useState(null)
 
-  const pedirCursos = useCallback(() => api.get('/cursos', {
-    params: {
-      q: busqueda.trim() || undefined,
-      categoria: categoria.trim() || undefined,
-      page: pagina,
-      limit: 9
-    }
+  const pedirCursos = useCallback(() => listarCursos({
+    q: busqueda.trim(),
+    categoria: categoria.trim(),
+    page: pagina,
+    limit: 9
   }), [busqueda, categoria, pagina])
 
   const aplicarCursos = useCallback((respuesta) => {

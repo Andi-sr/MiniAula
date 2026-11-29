@@ -1,7 +1,8 @@
 
 import {
     obtenerMiPerfil,
-    actualizarMiPerfil
+    actualizarMiPerfil,
+    listarProfesores
 } from '../services/usuario.service.js';
 
 export async function consultarMiPerfil(req, res) {
@@ -21,4 +22,12 @@ export async function editarMiPerfil(req, res) {
     );
 
     return res.status(200).json(resultado);
+}
+
+export async function consultarProfesores(req, res) {
+    const profesores = await listarProfesores();
+
+    return res.status(200).json({
+        profesores
+    });
 }

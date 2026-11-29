@@ -9,15 +9,14 @@ import {
   UserRound
 } from 'lucide-react'
 
-import api from '../../services/api'
-import { interpretarError, esSesionExpirada } from '../../services/errores'
+import { obtenerCurso } from '../../services/curso.service'
+import { obtenerEstadoInscripcion, inscribirseEnCurso } from '../../services/inscripcion.service'
+import { interpretarError } from '../../services/errores'
 import ErrorMessage from '../../components/ErrorMessage'
-import { useAuth } from '../../context/AuthContext'
 import './CursoDetalle.css'
 
 function CursoDetalle() {
   const { id } = useParams()
-  const { cerrarSesion } = useAuth()
 
   const [curso, setCurso] = useState(null)
   const [temario, setTemario] = useState([])
@@ -40,36 +39,25 @@ function CursoDetalle() {
       setTemario([])
       setInscrito(false)
 
-      const respuestaCurso = await api.get(`/cursos/${id}`)
+      const respuestaCurso = await obtenerCurso(id)
 
       setCurso(respuestaCurso.data.curso)
       setTemario(respuestaCurso.data.temario || [])
 
       try {
-        const respuestaInscripcion =
-          await api.get(`/inscripciones/cursos/${id}/estado`)
+        const respuestaInscripcion = await obtenerEstadoInscripcion(id)
 
         setInscrito(Boolean(respuestaInscripcion.data.inscrito))
       } catch (errEstado) {
-        if (esSesionExpirada(errEstado)) {
-          cerrarSesion()
-          return
-        }
-
         setInscrito(false)
         setErrorEstado(interpretarError(errEstado, 'carga'))
       }
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       setErrorInfo(interpretarError(err, 'carga'))
     } finally {
       setCargando(false)
     }
-  }, [cerrarSesion, id])
+  }, [id])
 
   useEffect(() => {
     Promise.resolve().then(() => cargarCurso())
@@ -92,7 +80,7 @@ function CursoDetalle() {
       setErrorEstado(null)
       setMensaje('')
 
-      const respuesta = await api.post(`/cursos/${id}/inscripcion`)
+      const respuesta = await inscribirseEnCurso(id)
 
       setInscrito(true)
       setMensaje(
@@ -100,11 +88,6 @@ function CursoDetalle() {
         'Te has inscrito correctamente en el curso.'
       )
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       if (err?.response?.data?.error?.code === 'ALREADY_ENROLLED') {
         setInscrito(true)
         setMensaje(interpretarError(err, 'accion').mensaje)

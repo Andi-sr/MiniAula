@@ -2,14 +2,12 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { crearCurso } from '../../services/instructor.service'
-import { interpretarError, esSesionExpirada } from '../../services/errores'
-import { useAuth } from '../../context/AuthContext'
+import { interpretarError } from '../../services/errores'
 import FormularioCurso from './FormularioCurso'
 import './Instructor.css'
 
 function CrearCurso() {
   const navigate = useNavigate()
-  const { cerrarSesion } = useAuth()
 
   const [guardando, setGuardando] = useState(false)
   const [errorInfo, setErrorInfo] = useState(null)
@@ -28,11 +26,6 @@ function CrearCurso() {
         }
       })
     } catch (err) {
-      if (esSesionExpirada(err)) {
-        cerrarSesion()
-        return
-      }
-
       setErrorInfo(interpretarError(err, 'curso'))
     } finally {
       setGuardando(false)

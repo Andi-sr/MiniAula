@@ -84,13 +84,14 @@ function FormularioCurso({
   }
 
   return (
-    <form className="auth-form" onSubmit={manejarEnvio}>
+    <form className="auth-form w-100" onSubmit={manejarEnvio}>
       <ErrorMessage {...errorInfo} />
 
-      <label htmlFor="curso-titulo">Título</label>
+      <label className="form-label" htmlFor="curso-titulo">Título</label>
       <div className="auth-input">
         <BookOpen size={19} />
         <input
+          className="form-control"
           id="curso-titulo"
           name="titulo"
           type="text"
@@ -104,11 +105,11 @@ function FormularioCurso({
       </div>
       {errores.titulo && <p className="auth-error">{errores.titulo}</p>}
 
-      <label htmlFor="curso-descripcion">Descripción</label>
+      <label className="form-label" htmlFor="curso-descripcion">Descripción</label>
       <textarea
         id="curso-descripcion"
         name="descripcion"
-        className="auth-textarea"
+        className="auth-textarea form-control"
         minLength={10}
         maxLength={2000}
         required
@@ -122,10 +123,11 @@ function FormularioCurso({
         <p className="auth-error">{errores.descripcion}</p>
       )}
 
-      <label htmlFor="curso-categoria">Categoría</label>
+      <label className="form-label" htmlFor="curso-categoria">Categoría</label>
       <div className="auth-input">
         <BookMarked size={19} />
         <input
+          className="form-control"
           id="curso-categoria"
           name="categoria"
           type="text"
@@ -141,10 +143,11 @@ function FormularioCurso({
       </div>
       {errores.categoria && <p className="auth-error">{errores.categoria}</p>}
 
-      <label htmlFor="curso-nivel">Nivel</label>
+      <label className="form-label" htmlFor="curso-nivel">Nivel</label>
       <div className="auth-input">
         <GraduationCap size={19} />
         <input
+          className="form-control"
           id="curso-nivel"
           name="nivel"
           type="text"
@@ -158,7 +161,7 @@ function FormularioCurso({
       </div>
       {errores.nivel && <p className="auth-error">{errores.nivel}</p>}
 
-      <div className="instructor-form-acciones">
+      <div className="instructor-form-acciones d-flex flex-wrap align-items-center gap-3">
         <button
           type="submit"
           className="auth-submit"

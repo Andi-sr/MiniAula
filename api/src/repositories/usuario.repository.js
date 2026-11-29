@@ -1,4 +1,4 @@
-import { Usuario } from '../models/index.js';
+import { Curso, Usuario } from '../models/index.js';
 
 // Buscar un usuario por su correo electrónico
 export async function buscarPorEmail(email) {
@@ -45,5 +45,37 @@ export async function actualizarUsuarioPorId(id, datos) {
     }
     await usuario.update(cambios);
     return await buscarPorId(id);
+}
+
+// Listar instructores con sus cursos publicados
+export async function listarInstructores() {
+    return await Usuario.findAll({
+        attributes: [
+            'id',
+            'nombre'
+        ],
+        where: {
+            rol: 'instructor'
+        },
+        include: [
+            {
+                model: Curso,
+                as: 'cursosCreados',
+                attributes: [
+                    'id',
+                    'titulo',
+                    'categoria',
+                    'descripcion'
+                ],
+                where: {
+                    estado: 'publicado'
+                },
+                required: false
+            }
+        ],
+        order: [
+            ['nombre', 'ASC']
+        ]
+    });
 }
 

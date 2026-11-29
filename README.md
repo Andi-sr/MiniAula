@@ -1,5 +1,7 @@
 # MiniAula Primaria
 
+**Video de demostración:** 
+
 Proyecto final de Ingeniería Web II — Gestión 2026-2.
 
 ## Integrantes
@@ -9,29 +11,36 @@ Proyecto final de Ingeniería Web II — Gestión 2026-2.
 
 ## Descripción
 
-MiniAula Primaria es una plataforma educativa donde los instructores pueden crear cursos, lecciones y cuestionarios.
-
-Los estudiantes pueden inscribirse, visualizar lecciones, resolver evaluaciones, consultar sus calificaciones y seguir su progreso académico.
+MiniAula Primaria es una plataforma educativa donde los instructores crean cursos, lecciones y cuestionarios. Los estudiantes pueden inscribirse, ver el temario, reproducir videos, resolver evaluaciones, consultar calificaciones y seguir su progreso.
 
 ## Tecnologías utilizadas
 
-- **Frontend:** React + Vite
-- **Backend:** Node.js + Express
-- **Base de datos:** MySQL + Sequelize
-- **Autenticación:** JWT
-- **Contenedores:** Docker + Docker Compose
-- **Control de versiones:** Git y GitHub
+- **Frontend:** React, Vite y Bootstrap 5.
+- **Backend:** Node.js y Express.
+- **Base de datos:** MySQL y Sequelize.
+- **Autenticación:** JWT.
+- **Pruebas de API:** Postman.
+- **Contenedores:** Docker y Docker Compose.
+- **Gestión de dependencias:** pnpm.
+
+Bootstrap se usa únicamente para estructura, espaciado y formularios. El diseño lila, blanco y pastel se mantiene con los estilos propios de cada página.
 
 ## Estructura del proyecto
 
 ```text
 MiniAula/
-├── api/                 # Backend y migraciones
+├── api/
 │   ├── migrations/
 │   └── src/
-│       └── seeders/     # Datos iniciales
-├── web/                 # Frontend React
-├── postman/             # Pruebas de la API
+│       └── seeders/
+├── web/
+│   └── src/
+│       ├── components/
+│       ├── context/
+│       ├── hooks/
+│       ├── pages/
+│       └── services/
+├── postman/
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
@@ -43,64 +52,83 @@ Para ejecutar todo con Docker:
 
 - Docker Desktop instalado e iniciado.
 
-Para ejecutar el frontend y backend desde VS Code:
+Para ejecutar frontend y backend desde VS Code:
 
 - Node.js 22 o superior.
 - pnpm 11.
 - Docker Desktop para MySQL.
 
-## Configuración de las variables de entorno
-
-Antes de ejecutar el proyecto, es necesario configurar las variables de entorno.
-
-### 1. Configuración de Docker
-
-Desde la carpeta principal de MiniAula, copia el archivo `.env.example`:
-
-Abre `.env` y configura
-
-Reemplaza los valores de ejemplo por tus propias contraseñas y secreto JWT.
-
-### 2. Configuración del backend local
-
-Si vas a ejecutar Express desde VS Code, crea también `api/.env`:
-
-**Importante:** `DB_PASSWORD` debe coincidir con la contraseña configurada en el `.env` principal.
-
-El puerto `3307` se utiliza para conectar Express desde Windows a MySQL en Docker. Dentro de Docker, MySQL utiliza el puerto `3306`.
+## Configuración de variables de entorno
 
 Los archivos `.env` contienen credenciales privadas y no deben subirse a GitHub.
 
-## Levantar el proyecto con Docker
+### Configuración para Docker
 
-Desde la carpeta principal:
+Desde la raíz del proyecto:
+
+```powershell
+Copy-Item -LiteralPath .env.example -Destination .env
+```
+
+Edita `.env` y reemplaza las contraseñas y el secreto JWT por valores propios. Las variables principales son:
+
+```dotenv
+DB_NAME=miniaula
+DB_USER=miniaula_app
+DB_PASSWORD=cambiar-password-app
+MYSQL_ROOT_PASSWORD=cambiar-password-root
+JWT_SECRET=cambiar-secreto-jwt-largo-y-aleatorio
+JWT_EXPIRES_IN=2h
+PORT=3000
+WEB_PORT=8080
+NODE_ENV=production
+TRUST_PROXY=1
+VITE_API_URL=/api
+WEB_ORIGIN=http://localhost:8080
+VIDEO_UPLOAD_DIR=uploads/videos
+VIDEO_MAX_SIZE_MB=100
+```
+
+### Configuración para desarrollo local
+
+Desde la raíz del proyecto:
+
+```powershell
+Copy-Item -LiteralPath api\.env.example -Destination api\.env
+```
+
+Configura `api/.env` usando `DB_HOST=127.0.0.1` y `DB_PORT=3307`. `DB_PASSWORD` debe coincidir con el valor definido en el `.env` principal. Dentro de Docker, MySQL usa el puerto `3306`.
+
+## Ejecutar el proyecto con Docker
+
+Desde la raíz del proyecto:
 
 ```powershell
 docker compose up --build -d
 ```
 
-Comprobar los contenedores:
+Verificar contenedores:
 
 ```powershell
 docker compose ps
 ```
 
-La aplicación estará disponible en:
+La aplicación queda disponible en:
 
 - **Frontend:** http://localhost:8080
 - **Backend:** http://localhost:3000/api/health
 
-Al iniciar la API en Docker, las migraciones pendientes se ejecutan automáticamente.
+Las migraciones pendientes se ejecutan automáticamente al iniciar la API en Docker. MySQL y los videos se conservan en volúmenes.
 
-Para detener los contenedores sin eliminar los datos:
+Para detener los contenedores sin borrar datos:
 
 ```powershell
 docker compose down
 ```
 
-## Ejecutar el proyecto en desarrollo
+No usar `docker compose down -v` si se desea conservar la información.
 
-Este método permite trabajar con React y Express desde VS Code, utilizando MySQL en Docker.
+## Ejecutar el proyecto en desarrollo
 
 ### 1. Iniciar MySQL
 
@@ -110,24 +138,37 @@ Desde la raíz del proyecto:
 docker compose up -d db
 ```
 
-### 2. Instalar las dependencias
+### 2. Instalar dependencias
 
 ```powershell
 corepack enable
 corepack prepare pnpm@11.17.0 --activate
-
 pnpm install
 ```
 
-### 3. Ejecutar las migraciones
+Instalar dependencias del frontend:
 
 ```powershell
-cd api
+cd web
+pnpm install
+```
 
+Instalar dependencias del backend:
+
+```powershell
+cd ..\api
+pnpm install
+```
+
+### 3. Aplicar migraciones
+
+Desde la carpeta `api`:
+
+```powershell
 pnpm db:migrate
 ```
 
-Para comprobar su estado:
+Para consultar el estado:
 
 ```powershell
 pnpm db:migrate:status
@@ -141,91 +182,61 @@ Desde la carpeta `api`:
 pnpm start
 ```
 
-API disponible en:
-
-http://localhost:3000/api/health
+También está disponible `pnpm dev` para reinicio automático. La API queda en http://localhost:3000/api/health.
 
 ### 5. Iniciar el frontend
 
-Abre otra terminal y ejecuta desde la raíz del proyecto:
+En otra terminal, desde la carpeta `web`:
 
 ```powershell
-cd web
-
 pnpm dev
 ```
 
-Frontend disponible en:
-
-http://localhost:5173
+El frontend queda en http://localhost:5173.
 
 ## Datos iniciales de prueba
 
-El proyecto incluye un seeder de demostración para generar:
+El seeder de demostración crea instructores, estudiantes, cursos, lecciones, cuestionarios, inscripciones, progresos, calificaciones e intentos.
 
-- 2 instructores.
-- 6 estudiantes.
-- 3 cursos publicados.
-- 5 lecciones por curso.
-- 1 cuestionario por curso.
-- Preguntas y respuestas.
-- Inscripciones y progresos.
-- Calificaciones, aprobaciones e intentos reprobados.
+Archivo:
 
-El seeder se encuentra en:
+```text
+api/src/seeders/demo-estadisticas.js
+```
 
-`api/src/seeders/demo-estadisticas.js`
-
-Para ejecutarlo, desde la carpeta `api`, configura una contraseña para las cuentas DEMO:
+Debe ejecutarse después de las migraciones. Desde la carpeta `api`:
 
 ```powershell
 $claveDemo = Read-Host "Contraseña DEMO" -AsSecureString
-
 $env:MINIAULA_SEED_PASSWORD = [System.Net.NetworkCredential]::new('', $claveDemo).Password
-```
-
-Después ejecuta:
-
-```powershell
 node .\src\seeders\demo-estadisticas.js
-```
-
-Finalmente, elimina la contraseña temporal:
-
-```powershell
 Remove-Item Env:\MINIAULA_SEED_PASSWORD -ErrorAction SilentlyContinue
 ```
 
-El seeder debe ejecutarse después de aplicar las migraciones. Está diseñado para conservar los registros existentes.
+El seeder está diseñado para conservar los registros existentes.
 
 ## Pruebas de Postman
 
-La colección de Postman se encuentra en la carpeta:
+Colección:
 
-`postman/`
+```text
+postman/MiniAula API.postman_collection.json
+```
 
-Para ejecutar las pruebas:
+La colección conserva las carpetas y solicitudes de la API. Antes de usarla, configura las variables de la colección:
 
-1. Abrir Postman.
-2. Seleccionar **Import**.
-3. Importar el archivo JSON de la colección MiniAula API.
-4. Configurar la URL base: `http://localhost:3000/api`.
-5. Iniciar sesión para obtener el token JWT.
-6. Ejecutar las pruebas de cursos, lecciones, cuestionarios, inscripciones, progreso y estadísticas.
+- `baseUrl`: `http://localhost:3000`
+- `webOrigin`: `http://127.0.0.1:5173`
+- `tokenEstudiante` y `tokenInstructor`: tokens JWT obtenidos al iniciar sesión.
+- `emailEstudiante`, `passwordEstudiante`, `emailInstructor` y `passwordInstructor`: credenciales de prueba.
+- `cursoId`, `leccionId` y `preguntaId`: identificadores a probar.
 
-## Base de datos
+La colección no incluye tokens, contraseñas reales ni rutas privadas.
 
-- **Motor:** MySQL 8.
-- **Nombre de la base de datos:** `miniaula`.
-- **Usuario:** `miniaula_app`.
-- **Puerto desde Windows:** `3307`.
-- **Puerto dentro de Docker:** `3306`.
+## Notas
 
-La estructura de la base de datos se administra mediante migraciones de Sequelize.
-
-Los datos de MySQL y los videos se conservan en volúmenes de Docker.
-
-**Nota:** cambiar una contraseña en `.env` después de crear el volumen de MySQL no actualiza automáticamente la contraseña del usuario existente.
-
-No utilizar `docker compose down -v` si se desea conservar la información.
-:::
+- La base de datos es MySQL 8, con nombre `miniaula` y usuario `miniaula_app`.
+- Desde Windows, MySQL expone el puerto `3307`; dentro de Docker usa `3306`.
+- Si cambia una contraseña después de crear el volumen de MySQL, el usuario existente no se actualiza automáticamente.
+- Los videos se almacenan en `uploads/videos` y se conservan en el volumen `video_data`.
+- Cambiar una contraseña en `.env` después de crear el volumen de MySQL no actualiza automáticamente la contraseña del usuario existente.
