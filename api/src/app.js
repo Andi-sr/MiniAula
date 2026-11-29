@@ -1,5 +1,7 @@
 
 import express from 'express';
+import helmet from 'helmet';
+import morgan from 'morgan';
 
 import apiRoutes from './routes/index.routes.js';
 
@@ -16,6 +18,13 @@ if (process.env.TRUST_PROXY) {
   app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 }
 
+// Seguridad HTTP
+app.use(helmet());
+
+// Registro de peticiones HTTP
+app.use(morgan('dev'));
+
+// Configuración CORS
 app.use(corsMiddleware);
 
 // Procesar solicitudes en formato JSON
