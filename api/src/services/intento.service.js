@@ -264,20 +264,7 @@ export async function enviarRespuestas(
             transaction
         );
 
-        const intentoAprobado = await buscarIntentoAprobadoBD(
-            usuarioId,
-            leccionId,
-            transaction
-        );
-
-        if (intentoAprobado) {
-            throw new AppError(
-                409,
-                'QUIZ_ALREADY_PASSED',
-                'Ya aprobaste este cuestionario'
-            );
-        }
-
+        // Se permiten hasta 3 intentos, incluso si el estudiante ya aprobó.
         if (intentos.length >= 3) {
             throw new AppError(
                 409,
@@ -347,6 +334,7 @@ export async function enviarRespuestas(
                 nota,
                 aprobado
             },
+            notaMinima,
             mejorNota: Number(mejorIntento.nota),
             intentosRealizados: numeroIntento,
             intentosRestantes: 3 - numeroIntento
@@ -389,6 +377,7 @@ export async function obtenerResultadosCuestionario(
     );
 
     return {
+        notaMinima: Number(leccion.notaMinima ?? 60),
         intentosRealizados: intentos.length,
         intentosRestantes: Math.max(0, 3 - intentos.length),
         mejorNota: mejorIntento
@@ -411,7 +400,7 @@ export async function obtenerPreguntasParaEstudiante(
 ) {
     const leccion = await Leccion.findByPk(leccionId);
 
-    if (!leccion) {
+    if (!leccion || leccion.tipo !== 'cuestionario') {
         throw new AppError(
             404,
             'QUIZ_NOT_FOUND',
@@ -430,10 +419,13 @@ export async function obtenerPreguntasParaEstudiante(
         order: [['orden', 'ASC']]
     });
 
-    return preguntas.map(pregunta => ({
-        id: pregunta.id,
-        enunciado: pregunta.enunciado,
-        opciones: pregunta.opciones,
-        orden: pregunta.orden
-    }));
+    return {
+        notaMinima: Number(leccion.notaMinima ?? 60),
+        preguntas: preguntas.map(pregunta => ({
+            id: pregunta.id,
+            enunciado: pregunta.enunciado,
+            opciones: pregunta.opciones,
+            orden: pregunta.orden
+        }))
+    };
 }

@@ -196,3 +196,61 @@
     flex: 1;
   }
 }
+
+.cuestionario-acciones-opciones {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  color: #927d94;
+  font-size: 12px;
+}
+
+.cuestionario-agregar-opcion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: #a653a0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cuestionario-agregar-opcion:hover {
+  color: #80447c;
+}
+
+.cuestionario-eliminar-opcion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: #c05270;
+  cursor: pointer;
+}
+
+.cuestionario-eliminar-opcion:hover {
+  color: #96334f;
+}
+
+.cuestionario-opcion-editor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cuestionario-opcion-editor > input[type="radio"] {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: #ad5aa7;
+}
+
+.cuestionario-opcion-editor > .form-control {
+  min-width: 0;
+  flex: 1;
+}

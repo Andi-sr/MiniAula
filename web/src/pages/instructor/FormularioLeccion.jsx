@@ -23,7 +23,7 @@ const LIMITE_VIDEO_BYTES = 100 * 1024 * 1024
 
 const nuevaPregunta = () => ({
   enunciado: '',
-  opciones: ['', '', '', ''],
+  opciones: ['', ''],
   correcta: 0
 })
 
@@ -67,6 +67,11 @@ function FormularioLeccion({
         i === indice ? { ...pregunta, [campo]: valor } : pregunta
       )
     )
+
+    setErrores(actuales => ({
+      ...actuales,
+      preguntas: ''
+    }))
   }
 
   const actualizarOpcion = (indicePregunta, indiceOpcion, valor) => {
@@ -89,6 +94,51 @@ function FormularioLeccion({
   const eliminarPregunta = indice => {
     setPreguntas(actuales =>
       actuales.filter((_, i) => i !== indice)
+    )
+  }
+
+  // Agregar opciones hasta un máximo de 6.
+  const agregarOpcion = indicePregunta => {
+    setPreguntas(actuales =>
+      actuales.map((pregunta, i) => {
+        if (i !== indicePregunta || pregunta.opciones.length >= 6) {
+          return pregunta
+        }
+
+        return {
+          ...pregunta,
+          opciones: [...pregunta.opciones, '']
+        }
+      })
+    )
+  }
+
+  // Eliminar opciones, conservando un mínimo de 2.
+  const eliminarOpcion = (indicePregunta, indiceOpcion) => {
+    setPreguntas(actuales =>
+      actuales.map((pregunta, i) => {
+        if (i !== indicePregunta || pregunta.opciones.length <= 2) {
+          return pregunta
+        }
+
+        const opciones = pregunta.opciones.filter(
+          (_, j) => j !== indiceOpcion
+        )
+
+        let correcta = pregunta.correcta
+
+        if (correcta === indiceOpcion) {
+          correcta = 0
+        } else if (correcta > indiceOpcion) {
+          correcta--
+        }
+
+        return {
+          ...pregunta,
+          opciones,
+          correcta
+        }
+      })
     )
   }
 
@@ -168,9 +218,13 @@ function FormularioLeccion({
         if (pregunta.enunciado.trim().length < 5) {
           nuevosErrores.preguntas =
             `La pregunta ${indice + 1} debe tener al menos 5 caracteres.`
-        } else if (pregunta.opciones.some(opcion => !opcion.trim())) {
+        } else if (
+          pregunta.opciones.length < 2 ||
+          pregunta.opciones.length > 6 ||
+          pregunta.opciones.some(opcion => !opcion.trim())
+        ) {
           nuevosErrores.preguntas =
-            `Completa las cuatro opciones de la pregunta ${indice + 1}.`
+            `La pregunta ${indice + 1} debe tener entre 2 y 6 opciones completas.`
         }
       })
     }
@@ -357,7 +411,10 @@ function FormularioLeccion({
             </div>
 
             {preguntas.map((pregunta, indice) => (
-              <article className="cuestionario-pregunta-editor" key={indice}>
+              <article
+                className="cuestionario-pregunta-editor"
+                key={indice}
+              >
                 <div className="cuestionario-pregunta-encabezado">
                   <h4>Pregunta {indice + 1}</h4>
 
@@ -407,6 +464,7 @@ function FormularioLeccion({
                         name={`correcta-${indice}`}
                         checked={pregunta.correcta === indiceOpcion}
                         disabled={guardando}
+                        aria-label={`Marcar opción ${indiceOpcion + 1} como correcta`}
                         onChange={() =>
                           actualizarPregunta(
                             indice,
@@ -437,8 +495,41 @@ function FormularioLeccion({
                           Correcta
                         </span>
                       )}
+
+                      {pregunta.opciones.length > 2 && (
+                        <button
+                          type="button"
+                          className="cuestionario-eliminar-opcion"
+                          title="Eliminar opción"
+                          aria-label={`Eliminar opción ${indiceOpcion + 1}`}
+                          disabled={guardando}
+                          onClick={() =>
+                            eliminarOpcion(indice, indiceOpcion)
+                          }
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
                     </div>
                   ))}
+                </div>
+
+                <div className="cuestionario-acciones-opciones">
+                  {pregunta.opciones.length < 6 && (
+                    <button
+                      type="button"
+                      className="cuestionario-agregar-opcion"
+                      disabled={guardando}
+                      onClick={() => agregarOpcion(indice)}
+                    >
+                      <Plus size={15} />
+                      Agregar opción
+                    </button>
+                  )}
+
+                  <span>
+                    {pregunta.opciones.length} de 6 opciones
+                  </span>
                 </div>
               </article>
             ))}

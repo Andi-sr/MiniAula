@@ -29,10 +29,13 @@ export async function consultarResultados(req, res) {
 
 // Consultar preguntas sin exponer las respuestas correctas.
 export async function consultarPreguntasEstudiante(req, res) {
-    const preguntas = await obtenerPreguntasParaEstudiante(
+    const datos = await obtenerPreguntasParaEstudiante(
         req.usuario.id,
         req.leccionId
     );
 
-    return res.status(200).json({ preguntas });
+    return res.status(200).json({
+        preguntas: datos.preguntas,
+        notaMinima: datos.notaMinima
+    });
 }
