@@ -1,3 +1,4 @@
+
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -6,7 +7,10 @@ import {
   ClipboardList,
   Video,
   Eye,
-  ArrowRight
+  ArrowRight,
+  Plus,
+  Trash2,
+  CircleCheck
 } from 'lucide-react'
 
 import ErrorMessage from '../../components/ErrorMessage'
@@ -16,6 +20,12 @@ import './FormularioLeccion.css'
 
 const EXTENSIONES_VIDEO = ['mp4', 'webm', 'mov']
 const LIMITE_VIDEO_BYTES = 100 * 1024 * 1024
+
+const nuevaPregunta = () => ({
+  enunciado: '',
+  opciones: ['', '', '', ''],
+  correcta: 0
+})
 
 function FormularioLeccion({
   cursoId,
@@ -36,6 +46,8 @@ function FormularioLeccion({
     tipo: leccion?.tipo || 'contenido',
     notaMinima: leccion?.notaMinima ?? ''
   })
+
+  const [preguntas, setPreguntas] = useState([nuevaPregunta()])
   const [archivoVideo, setArchivoVideo] = useState(null)
   const [quitarVideo, setQuitarVideo] = useState(false)
   const [errores, setErrores] = useState({})
@@ -49,9 +61,39 @@ function FormularioLeccion({
     onLimpiarError?.()
   }
 
-  const seleccionarVideo = (evento) => {
-    const archivo = evento.target.files?.[0] || null
+  const actualizarPregunta = (indice, campo, valor) => {
+    setPreguntas(actuales =>
+      actuales.map((pregunta, i) =>
+        i === indice ? { ...pregunta, [campo]: valor } : pregunta
+      )
+    )
+  }
 
+  const actualizarOpcion = (indicePregunta, indiceOpcion, valor) => {
+    setPreguntas(actuales =>
+      actuales.map((pregunta, i) => {
+        if (i !== indicePregunta) return pregunta
+
+        const opciones = [...pregunta.opciones]
+        opciones[indiceOpcion] = valor
+
+        return { ...pregunta, opciones }
+      })
+    )
+  }
+
+  const agregarPregunta = () => {
+    setPreguntas(actuales => [...actuales, nuevaPregunta()])
+  }
+
+  const eliminarPregunta = indice => {
+    setPreguntas(actuales =>
+      actuales.filter((_, i) => i !== indice)
+    )
+  }
+
+  const seleccionarVideo = evento => {
+    const archivo = evento.target.files?.[0] || null
     setArchivoVideo(archivo)
     setQuitarVideo(false)
     setErrores({ ...errores, video: '' })
@@ -94,12 +136,13 @@ function FormularioLeccion({
     const contenido = formulario.contenido.trim()
 
     if (titulo.length < 3 || titulo.length > 150) {
-      nuevosErrores.titulo = 'El título debe tener entre 3 y 150 caracteres.'
+      nuevosErrores.titulo =
+        'El título debe tener entre 3 y 150 caracteres.'
     }
 
-    if (contenido.length < 1) {
+    if (!contenido) {
       nuevosErrores.contenido = esCuestionario
-        ? 'Agrega una instrucción o contenido para el cuestionario.'
+        ? 'Agrega las instrucciones del cuestionario.'
         : 'El contenido es obligatorio.'
     }
 
@@ -112,8 +155,24 @@ function FormularioLeccion({
         nota < 0 ||
         nota > 100
       ) {
-        nuevosErrores.notaMinima = 'La nota mínima debe ser un entero entre 0 y 100.'
+        nuevosErrores.notaMinima =
+          'La nota mínima debe estar entre 0 y 100.'
       }
+
+      if (preguntas.length === 0) {
+        nuevosErrores.preguntas =
+          'Agrega al menos una pregunta.'
+      }
+
+      preguntas.forEach((pregunta, indice) => {
+        if (pregunta.enunciado.trim().length < 5) {
+          nuevosErrores.preguntas =
+            `La pregunta ${indice + 1} debe tener al menos 5 caracteres.`
+        } else if (pregunta.opciones.some(opcion => !opcion.trim())) {
+          nuevosErrores.preguntas =
+            `Completa las cuatro opciones de la pregunta ${indice + 1}.`
+        }
+      })
     }
 
     const errorVideo = validarVideo()
@@ -126,7 +185,7 @@ function FormularioLeccion({
     return Object.keys(nuevosErrores).length === 0
   }
 
-  const manejarEnvio = async (evento) => {
+  const manejarEnvio = async evento => {
     evento.preventDefault()
 
     if (enviandoRef.current || guardando || !validar()) return
@@ -144,6 +203,12 @@ function FormularioLeccion({
 
     if (esCuestionario) {
       datos.notaMinima = Number(formulario.notaMinima)
+
+      datos.preguntas = preguntas.map(pregunta => ({
+        enunciado: pregunta.enunciado.trim(),
+        opciones: pregunta.opciones.map(opcion => opcion.trim()),
+        correcta: Number(pregunta.correcta)
+      }))
     } else if (!leccion) {
       datos.notaMinima = null
     }
@@ -163,13 +228,13 @@ function FormularioLeccion({
       <ErrorMessage {...errorInfo} />
 
       <label className="form-label">Tipo de lección</label>
+
       <div className="instructor-checkbox">
         <label className="form-label" htmlFor="tipo-contenido">
           <input
             id="tipo-contenido"
             type="radio"
             name="tipo-leccion"
-            value="contenido"
             checked={!esCuestionario}
             disabled={Boolean(leccion) || guardando}
             onChange={() => actualizarCampo('tipo', 'contenido')}
@@ -182,7 +247,6 @@ function FormularioLeccion({
             id="tipo-cuestionario"
             type="radio"
             name="tipo-leccion"
-            value="cuestionario"
             checked={esCuestionario}
             disabled={Boolean(leccion) || guardando}
             onChange={() => actualizarCampo('tipo', 'cuestionario')}
@@ -190,13 +254,17 @@ function FormularioLeccion({
           Cuestionario
         </label>
       </div>
+
       {leccion && (
         <span className="instructor-ayuda">
           El tipo de una lección existente no se puede cambiar.
         </span>
       )}
 
-      <label className="form-label" htmlFor="leccion-titulo">Título</label>
+      <label className="form-label" htmlFor="leccion-titulo">
+        Título
+      </label>
+
       <div className="auth-input">
         <BookOpen size={19} />
         <input
@@ -209,34 +277,56 @@ function FormularioLeccion({
           required
           placeholder="Título de la lección"
           value={formulario.titulo}
-          onChange={(evento) => actualizarCampo('titulo', evento.target.value)}
+          onChange={evento =>
+            actualizarCampo('titulo', evento.target.value)
+          }
         />
       </div>
-      {errores.titulo && <p className="auth-error">{errores.titulo}</p>}
+
+      {errores.titulo && (
+        <p className="auth-error">{errores.titulo}</p>
+      )}
 
       <label className="form-label" htmlFor="leccion-contenido">
         {esCuestionario ? 'Instrucciones' : 'Contenido'}
       </label>
+
       <textarea
         id="leccion-contenido"
         name="contenido"
         className="auth-textarea form-control"
         required
-        placeholder={esCuestionario
-          ? 'Indicaciones para responder el cuestionario'
-          : 'Escribe aquí el contenido de la lección'}
+        placeholder={
+          esCuestionario
+            ? 'Indicaciones para responder el cuestionario'
+            : 'Escribe aquí el contenido de la lección'
+        }
         value={formulario.contenido}
-        onChange={(evento) =>
+        onChange={evento =>
           actualizarCampo('contenido', evento.target.value)
         }
       />
+
       {errores.contenido && (
         <p className="auth-error">{errores.contenido}</p>
       )}
 
       {esCuestionario && (
-        <>
-          <label className="form-label" htmlFor="leccion-nota-minima">Nota mínima de aprobación</label>
+        <section className="cuestionario-editor">
+          <div className="cuestionario-editor-encabezado">
+            <div>
+              <h3>Configuración del cuestionario</h3>
+              <p>
+                Crea las preguntas y selecciona la respuesta correcta.
+              </p>
+            </div>
+            <ClipboardList size={28} />
+          </div>
+
+          <label className="form-label" htmlFor="leccion-nota-minima">
+            Nota mínima de aprobación
+          </label>
+
           <div className="auth-input">
             <ClipboardList size={19} />
             <input
@@ -250,15 +340,124 @@ function FormularioLeccion({
               required
               placeholder="Ejemplo: 70"
               value={formulario.notaMinima}
-              onChange={(evento) =>
+              onChange={evento =>
                 actualizarCampo('notaMinima', evento.target.value)
               }
             />
           </div>
+
           {errores.notaMinima && (
             <p className="auth-error">{errores.notaMinima}</p>
           )}
-        </>
+
+          <div className="cuestionario-lista-editor">
+            <div className="cuestionario-lista-titulo">
+              <h3>Preguntas</h3>
+              <span>{preguntas.length} pregunta(s)</span>
+            </div>
+
+            {preguntas.map((pregunta, indice) => (
+              <article className="cuestionario-pregunta-editor" key={indice}>
+                <div className="cuestionario-pregunta-encabezado">
+                  <h4>Pregunta {indice + 1}</h4>
+
+                  {preguntas.length > 1 && (
+                    <button
+                      type="button"
+                      className="cuestionario-eliminar"
+                      disabled={guardando}
+                      onClick={() => eliminarPregunta(indice)}
+                    >
+                      <Trash2 size={16} />
+                      Eliminar
+                    </button>
+                  )}
+                </div>
+
+                <label className="form-label">
+                  Enunciado
+                </label>
+
+                <textarea
+                  className="form-control auth-textarea"
+                  placeholder="Escribe la pregunta..."
+                  value={pregunta.enunciado}
+                  disabled={guardando}
+                  onChange={evento =>
+                    actualizarPregunta(
+                      indice,
+                      'enunciado',
+                      evento.target.value
+                    )
+                  }
+                />
+
+                <label className="form-label">
+                  Opciones de respuesta
+                </label>
+
+                <div className="cuestionario-opciones-editor">
+                  {pregunta.opciones.map((opcion, indiceOpcion) => (
+                    <div
+                      className="cuestionario-opcion-editor"
+                      key={indiceOpcion}
+                    >
+                      <input
+                        type="radio"
+                        name={`correcta-${indice}`}
+                        checked={pregunta.correcta === indiceOpcion}
+                        disabled={guardando}
+                        onChange={() =>
+                          actualizarPregunta(
+                            indice,
+                            'correcta',
+                            indiceOpcion
+                          )
+                        }
+                      />
+
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder={`Respuesta ${indiceOpcion + 1}`}
+                        value={opcion}
+                        disabled={guardando}
+                        onChange={evento =>
+                          actualizarOpcion(
+                            indice,
+                            indiceOpcion,
+                            evento.target.value
+                          )
+                        }
+                      />
+
+                      {pregunta.correcta === indiceOpcion && (
+                        <span className="cuestionario-correcta">
+                          <CircleCheck size={16} />
+                          Correcta
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {errores.preguntas && (
+            <p className="auth-error">{errores.preguntas}</p>
+          )}
+
+          <button
+            type="button"
+            className="cuestionario-agregar-pregunta"
+            disabled={guardando}
+            onClick={agregarPregunta}
+          >
+            <Plus size={18} />
+            Agregar otra pregunta
+          </button>
+        </section>
       )}
 
       {!esCuestionario && leccion?.videoPath && (
@@ -281,7 +480,7 @@ function FormularioLeccion({
               type="checkbox"
               checked={quitarVideo}
               disabled={Boolean(archivoVideo) || guardando}
-              onChange={(evento) => {
+              onChange={evento => {
                 setQuitarVideo(evento.target.checked)
                 onLimpiarError?.()
               }}
@@ -293,7 +492,10 @@ function FormularioLeccion({
 
       {!esCuestionario && (
         <>
-          <label className="form-label" htmlFor="leccion-video">Video (opcional)</label>
+          <label className="form-label" htmlFor="leccion-video">
+            Video (opcional)
+          </label>
+
           <div className="auth-input instructor-archivo">
             <Video size={19} />
             <input
@@ -307,10 +509,15 @@ function FormularioLeccion({
               onChange={seleccionarVideo}
             />
           </div>
+
           <span className="instructor-ayuda">
-            <BookMarked size={13} /> MP4, WebM o MOV. Tamaño máximo: 100 MB.
+            <BookMarked size={13} />
+            MP4, WebM o MOV. Tamaño máximo: 100 MB.
           </span>
-          {errores.video && <p className="auth-error">{errores.video}</p>}
+
+          {errores.video && (
+            <p className="auth-error">{errores.video}</p>
+          )}
 
           {archivoVideo && (
             <div className="instructor-video-actual">
@@ -345,7 +552,9 @@ function FormularioLeccion({
           type="button"
           className="secondary-button"
           disabled={guardando}
-          onClick={() => navigate(`/instructor/cursos/${cursoId}/lecciones`)}
+          onClick={() =>
+            navigate(`/instructor/cursos/${cursoId}/lecciones`)
+          }
         >
           Cancelar
         </button>
