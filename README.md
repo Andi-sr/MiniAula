@@ -1,6 +1,6 @@
 # MiniAula Primaria
 
-**Video de demostración:** 
+**Video de demostración:**  https://drive.google.com/drive/folders/1SEj-SLO3CFyOdVDbQgDisqVWoogwJ36e?usp=sharing
 
 Proyecto final de Ingeniería Web II — Gestión 2026-2.
 
